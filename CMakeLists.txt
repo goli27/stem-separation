@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 # Must come before project(), otherwise CMake ignores them.
-set(CMAKE_OSX_DEPLOYMENT_TARGET "10.15" CACHE STRING "")
+set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "")   # current Xcode no longer accepts 10.15
 set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "")   # Universal: Apple Silicon + Intel
 project(StemSplit VERSION 2.0.0)
 
