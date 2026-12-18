@@ -1,6 +1,6 @@
 #!/bin/bash
 # StemSplit backend installer for macOS.
-# Creates a private Python environment with audio-separator, a bundled ffmpeg,
+# Creates a private Python 3.12 (via uv) with audio-separator, a bundled ffmpeg,
 # the orchestra-mode script, and pre-downloads all models (~2.9 GB).
 # Run once (and again after updates):  bash scripts/install-backend-mac.sh
 set -euo pipefail
@@ -14,24 +14,30 @@ else
 fi
 mkdir -p "$DIR/bin" "$DIR/models"
 
-# Pick a Python 3.10 - 3.13
-PY=""
-for c in python3.13 python3.12 python3.11 python3.10 python3; do
-  if command -v "$c" >/dev/null 2>&1; then
-    v=$("$c" -c 'import sys;print(sys.version_info[0]*100+sys.version_info[1])')
-    if (( v >= 310 && v <= 313 )); then PY="$c"; break; fi
-  fi
-done
-if [[ -z "$PY" ]]; then
-  echo "Python 3.10-3.13 nicht gefunden."
-  echo "Installieren mit:  brew install python@3.12   oder von https://www.python.org/downloads/"
-  exit 1
+# Private Python 3.12 via uv (no Homebrew or system Python needed).
+UV_VERSION="0.14.0"
+case "$(uname -s)-$(uname -m)" in
+  Darwin-arm64)  UV_TRIPLE="aarch64-apple-darwin" ;;
+  Darwin-x86_64) UV_TRIPLE="x86_64-apple-darwin" ;;
+  Linux-x86_64)  UV_TRIPLE="x86_64-unknown-linux-gnu" ;;
+  Linux-aarch64) UV_TRIPLE="aarch64-unknown-linux-gnu" ;;
+  *) echo "Nicht unterstuetzte Plattform: $(uname -s) $(uname -m)"; exit 1 ;;
+esac
+if [[ ! -x "$DIR/bin/uv" ]] || ! "$DIR/bin/uv" --version | grep -q "$UV_VERSION"; then
+  echo "Lade uv $UV_VERSION ..."
+  TMP="$(mktemp -d)"
+  curl -fsSL "https://github.com/astral-sh/uv/releases/download/$UV_VERSION/uv-$UV_TRIPLE.tar.gz" | tar xz -C "$TMP"
+  mv "$TMP/uv-$UV_TRIPLE/uv" "$DIR/bin/uv"
+  rm -rf "$TMP"
 fi
-echo "Benutze $($PY --version)"
+export UV_PYTHON_INSTALL_DIR="$DIR/python"
+export UV_CACHE_DIR="$DIR/uv-cache"
 
-"$PY" -m venv "$DIR/venv"
-"$DIR/venv/bin/pip" install --upgrade pip
-"$DIR/venv/bin/pip" install "audio-separator[cpu]==0.49.1" audioread imageio-ffmpeg
+echo "Richte Python-Umgebung ein (dauert ein paar Minuten) ..."
+rm -rf "$DIR/venv"
+"$DIR/bin/uv" venv --python 3.12 --managed-python "$DIR/venv"
+"$DIR/bin/uv" pip install --python "$DIR/venv/bin/python" "audio-separator[cpu]==0.49.1" audioread imageio-ffmpeg
+rm -rf "$DIR/uv-cache"
 
 # ffmpeg from imageio-ffmpeg, so no Homebrew is needed
 FF=$("$DIR/venv/bin/python" -c 'import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())')

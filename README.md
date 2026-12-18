@@ -33,15 +33,13 @@ Die Stems landen in `~/Music/StemSplit/<Songname>/` und bleiben dort, damit die 
 
 ## 1. Backend installieren (einmalig)
 
-Braucht Python 3.10 bis 3.13 und ca. 6 GB Platz (PyTorch + 2,9 GB Modelle).
+Braucht ca. 6 GB Platz (eigenes Python 3.12 über uv, PyTorch, 2,9 GB Modelle). Ein vorhandenes Python wird nicht benötigt.
 Nach einem Update des Repos das Script einfach noch mal laufen lassen.
 
 Im Terminal:
 ```bash
 bash scripts/install-backend-mac.sh
 ```
-Kein Python? `brew install python@3.12` oder Installer von python.org.
-
 Das Script legt alles nach `~/Library/Application Support/StemSplit`,
 inklusive eigenem ffmpeg, und lädt beide Modelle vorab.
 
@@ -65,6 +63,12 @@ cp -R StemSplit.vst3 ~/Library/Audio/Plug-Ins/VST3/
 xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/StemSplit.component ~/Library/Audio/Plug-Ins/VST3/StemSplit.vst3
 ```
 Danach die DAW neu starten (Logic: ggf. Plug-in-Manager neu scannen).
+
+## Weitergeben
+
+Jeder Push baut über GitHub Actions das fertige Paket `StemSplit-macOS.zip`
+(Plugins, Doppelklick-Installer `StemSplit installieren.command`, Backend, `LIESMICH.txt`).
+Das ZIP kann man direkt an andere Mac-Nutzer schicken; die Anleitung steht in `LIESMICH.txt`.
 
 ## 3. Benutzen
 

@@ -15,13 +15,18 @@ jobs:
         run: cmake --build build --config Release --target StemSplit_VST3 StemSplit_AU
       - name: Package
         run: |
-          mkdir dist
-          cp -R build/StemSplit_artefacts/Release/VST3/StemSplit.vst3 dist/
-          cp -R build/StemSplit_artefacts/Release/AU/StemSplit.component dist/
-          cp scripts/install-backend-mac.sh dist/
-          codesign --force --deep -s - dist/StemSplit.vst3 dist/StemSplit.component
+          P=dist/StemSplit
+          mkdir -p "$P/Plugins" "$P/Backend"
+          cp -R build/StemSplit_artefacts/Release/VST3/StemSplit.vst3 "$P/Plugins/"
+          cp -R build/StemSplit_artefacts/Release/AU/StemSplit.component "$P/Plugins/"
+          codesign --force --deep -s - "$P/Plugins/StemSplit.vst3" "$P/Plugins/StemSplit.component"
+          cp scripts/install-backend-mac.sh "$P/Backend/"
+          cp -R scripts/orchestra "$P/Backend/orchestra"
+          find "$P/Backend/orchestra" -name __pycache__ -prune -exec rm -rf {} +
+          cp "package/StemSplit installieren.command" package/LIESMICH.txt "$P/"
+          chmod +x "$P/StemSplit installieren.command" "$P/Backend/install-backend-mac.sh"
+          cd dist && ditto -c -k --sequesterRsrc --keepParent StemSplit StemSplit-macOS.zip
       - uses: actions/upload-artifact@v4
         with:
           name: StemSplit-macOS
-          path: dist
-
+          path: dist/StemSplit-macOS.zip

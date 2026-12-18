@@ -1,0 +1,67 @@
+StemSplit – Stems aus Songs trennen, direkt in der DAW
+=====================================================
+
+Was es macht
+------------
+StemSplit trennt einen Song in einzelne Spuren (Stems) und zeigt sie als
+Wellenformen an. Jede Spur ziehst du einfach per Drag & Drop in die DAW.
+
+  Band-Modus:      Stimme, Begleitung, Drums, Bass, Gitarre, Piano, Rest
+  Orchester-Modus: Streicher, Holzbläser, Blechbläser, Percussion, Pauken,
+                   Harfe, Piano, Stimme (experimentell)
+
+Alles läuft lokal auf deinem Mac, nichts wird hochgeladen.
+
+Voraussetzungen
+---------------
+- Mac mit Apple Silicon (M1 oder neuer) oder Intel, macOS 11 oder neuer
+- ca. 6 GB freier Speicherplatz
+- Internet für die einmalige Installation
+- 16 GB RAM empfohlen (Orchester-Modus braucht ca. 7 GB)
+
+Installation
+------------
+1. ZIP entpacken (Doppelklick).
+2. Programm "Terminal" öffnen (Spotlight: Cmd + Leertaste, "Terminal").
+3. "bash " eintippen (mit Leerzeichen dahinter), dann die Datei
+   "StemSplit installieren.command" aus dem Finder ins Terminal-Fenster
+   ziehen und Enter drücken.
+4. Warten, bis "Fertig!" erscheint. Das dauert 5 bis 20 Minuten,
+   weil die KI-Modelle (ca. 2,9 GB) heruntergeladen werden.
+5. DAW neu starten. StemSplit liegt unter den Effekten (AU und VST3).
+
+Warum über das Terminal? Das Plugin ist nicht bei Apple signiert. macOS
+blockiert deshalb einen Doppelklick auf den Installer. Über "bash" läuft er
+trotzdem, und der Installer entfernt die Download-Sperre von den Plugins.
+
+Alternative zu Schritt 2–3: Doppelklick auf den Installer, die Warnung
+schließen, dann Systemeinstellungen > Datenschutz & Sicherheit > ganz unten
+"Trotzdem öffnen" klicken.
+
+Benutzung
+---------
+1. StemSplit als Effekt auf eine beliebige Spur legen und öffnen.
+2. Song (WAV, AIFF, MP3, FLAC, M4A) auf das obere Feld ziehen oder klicken.
+3. Oben rechts Band oder Orchester wählen, dann die gewünschten Stems
+   (farbige Knöpfe oder das Menü daneben).
+4. "Stems trennen" klicken. Die Dauer hängt von Songlänge und Qualität ab.
+5. ▶ zum Vorhören, Zeile anfassen und auf eine Spur in der DAW ziehen.
+
+Die Dateien liegen danach in Musik > StemSplit > <Songname>.
+
+Tipps
+-----
+- "Nur Stimme" ist am schnellsten, weil nur ein Modell läuft.
+- Qualität "Schnell" oder "Ausgewogen" halbiert ungefähr die Rechenzeit.
+- Im Orchester-Modus beim Trennen andere große Programme schließen.
+
+Deinstallieren
+--------------
+Diese drei Ordner/Dateien löschen:
+  ~/Library/Audio/Plug-Ins/Components/StemSplit.component
+  ~/Library/Audio/Plug-Ins/VST3/StemSplit.vst3
+  ~/Library/Application Support/StemSplit
+(Im Finder: Gehe zu > Gehe zu Ordner ... und den Pfad einfügen.)
+
+Modelle: Gabox Mel-Band Roformer FV4, BS-Roformer SW (jarredou),
+MVSep Mega 53 (ZFTurbo). Nur für den privaten Gebrauch weitergeben.
