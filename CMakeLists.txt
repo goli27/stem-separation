@@ -1,9 +1,11 @@
 cmake_minimum_required(VERSION 3.22)
+# Must come before project(), otherwise CMake ignores them.
+set(CMAKE_OSX_DEPLOYMENT_TARGET "10.15" CACHE STRING "")
+set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "")   # Universal: Apple Silicon + Intel
 project(StemSplit VERSION 2.0.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "")
 
 include(FetchContent)
 if(DEFINED JUCE_DIR)
@@ -56,3 +58,14 @@ target_link_libraries(StemSplit
     PUBLIC juce::juce_recommended_config_flags
            juce::juce_recommended_lto_flags
            juce::juce_recommended_warning_flags)
+
+# Optional: headless editor screenshot (cmake -DSTEMSPLIT_SNAPSHOT=ON)
+option(STEMSPLIT_SNAPSHOT "Build the StemSplitSnapshot tool" OFF)
+if(STEMSPLIT_SNAPSHOT)
+    juce_add_console_app(StemSplitSnapshot PRODUCT_NAME "StemSplitSnapshot")
+    target_sources(StemSplitSnapshot PRIVATE tools/Snapshot.cpp Source/PluginProcessor.cpp Source/PluginEditor.cpp
+        Source/SeparatorJob.cpp Source/StemView.cpp Source/MidiConverter.cpp Source/Backend.cpp)
+    target_compile_definitions(StemSplitSnapshot PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1
+        JucePlugin_Name="StemSplit" JucePlugin_Manufacturer="Jacob")
+    target_link_libraries(StemSplitSnapshot PRIVATE juce::juce_audio_utils PUBLIC juce::juce_recommended_config_flags)
+endif()
