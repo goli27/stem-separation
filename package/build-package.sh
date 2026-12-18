@@ -13,6 +13,7 @@ cp -R build-pkg/StemSplit_artefacts/Release/AU/StemSplit.component "$P/Plugins/"
 codesign --force --deep -s - "$P/Plugins/StemSplit.vst3" "$P/Plugins/StemSplit.component"
 cp scripts/install-backend-mac.sh "$P/Backend/"
 cp -R scripts/orchestra "$P/Backend/orchestra"
+cp -R scripts/midi "$P/Backend/midi"
 find "$P/Backend/orchestra" -name __pycache__ -prune -exec rm -rf {} +
 cp "package/StemSplit installieren.command" package/LIESMICH.txt "$P/"
 chmod +x "$P/StemSplit installieren.command" "$P/Backend/install-backend-mac.sh"

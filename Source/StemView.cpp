@@ -7,12 +7,13 @@ StemView::StemView (StemSplitProcessor& p, const juce::File& f, juce::AudioThumb
     : processor (p), file (f), thumbnail (512, p.formatManager, cache)
 {
     auto t = Stems::typeFromFile (file);
+    typeIndex = t;
     label  = t >= 0 ? Stems::displayName ((Stems::Type) t) : file.getFileNameWithoutExtension();
     colour = t >= 0 ? Stems::colour ((Stems::Type) t) : Style::secondary;
 
     thumbnail.addChangeListener (this);
     thumbnail.setSource (new juce::FileInputSource (file));
-    setTooltip (file.getFileName() + juce::String::fromUTF8 (" \xe2\x80\x93 in die DAW ziehen"));
+    updateTooltip();
 }
 
 StemView::~StemView()
@@ -60,6 +61,57 @@ void StemView::paint (juce::Graphics& g)
         g.fillRoundedRectangle (handle.getX(), handle.getY() + (float) i * 4.0f, handle.getWidth(), 1.4f, 0.7f);
     area.removeFromRight (10);
 
+    // MIDI pill
+    {
+        auto m = midiArea().toFloat();
+        auto st = processor.midi.getState (file);
+        const bool overPill = hover && midiArea().contains (getMouseXYRelative());
+        const float rad = m.getHeight() / 2.0f;
+        g.setFont (Style::small());
+        switch (st)
+        {
+            case MidiConverter::State::done:
+                g.setColour (colour.withAlpha (overPill ? 0.45f : 0.3f));
+                g.fillRoundedRectangle (m, rad);
+                g.setColour (Style::label);
+                g.drawText ("MIDI", m.withTrimmedRight (12.0f), juce::Justification::centred);
+                {   // small grip: this pill is draggable
+                    auto gr = juce::Rectangle<float> (m.getRight() - 15.0f, m.getCentreY() - 3.5f, 6.0f, 7.0f);
+                    for (int i = 0; i < 3; ++i)
+                        for (int j = 0; j < 2; ++j)
+                            g.fillEllipse (gr.getX() + (float) j * 3.5f, gr.getY() + (float) i * 3.0f, 1.6f, 1.6f);
+                }
+                break;
+            case MidiConverter::State::queued:
+            case MidiConverter::State::running:
+            {
+                auto prog = (float) processor.midi.getProgress (file);
+                g.setColour (Style::cardHover);
+                g.fillRoundedRectangle (m, rad);
+                g.setColour (colour.withAlpha (0.35f));
+                g.fillRoundedRectangle (m.withWidth (juce::jmax (m.getHeight(), m.getWidth() * prog)), rad);
+                g.setColour (Style::secondary);
+                g.drawText (st == MidiConverter::State::queued ? juce::String ("wartet") : juce::String (juce::roundToInt (prog * 100.0f)) + " %",
+                            m, juce::Justification::centred);
+                break;
+            }
+            case MidiConverter::State::failed:
+                g.setColour (Style::danger.withAlpha (overPill ? 0.3f : 0.18f));
+                g.fillRoundedRectangle (m, rad);
+                g.setColour (Style::danger);
+                g.drawText ("Erneut", m, juce::Justification::centred);
+                break;
+            case MidiConverter::State::none:
+            default:
+                g.setColour (overPill ? Style::cardHover.brighter (0.08f) : Style::cardHover);
+                g.fillRoundedRectangle (m, rad);
+                g.setColour (overPill ? Style::label : Style::secondary);
+                g.drawText (juce::String::fromUTF8 ("\xe2\x86\x92 MIDI"), m, juce::Justification::centred);
+                break;
+        }
+        area.setRight (midiArea().getX() - 12);
+    }
+
     // waveform
     auto wave = area.reduced (0, 9);
     if (thumbnail.getTotalLength() > 0.0)
@@ -88,15 +140,48 @@ void StemView::paint (juce::Graphics& g)
     }
 }
 
-void StemView::mouseMove (const juce::MouseEvent& e)
+void StemView::updateTooltip()
 {
-    setMouseCursor (playArea().expanded (4).contains (e.getPosition()) ? juce::MouseCursor::PointingHandCursor
-                                                                        : juce::MouseCursor::DraggingHandCursor);
+    auto st = processor.midi.getState (file);
+    juce::String tip;
+    if (st == MidiConverter::State::done)
+        tip = "Zeile: Audio in die DAW ziehen.  MIDI-Knopf: auf eine MIDI-Spur ziehen.";
+    else if (st == MidiConverter::State::failed)
+        tip = processor.midi.getError (file) + "  Klick auf \"Erneut\" versucht es noch einmal.";
+    else
+    {
+        tip = "Zeile in die DAW ziehen.  \"MIDI\" wandelt den Stem mit Spotify Basic Pitch in Noten um.";
+        if (typeIndex == Stems::drums || typeIndex == Stems::percussion)
+            tip += "  (Bei Drums ungenau, Basic Pitch erkennt Tonhoehen.)";
+    }
+    if (tip != getTooltip())
+        setTooltip (juce::String::fromUTF8 (tip.toRawUTF8()));
 }
 
-void StemView::mouseDown (const juce::MouseEvent&)
+void StemView::tick()
+{
+    updateTooltip();
+    auto st = processor.midi.getState (file);
+    if (st == MidiConverter::State::running || st == MidiConverter::State::queued
+        || processor.getPreviewFile() == file || st != lastMidiState)
+        repaint();
+    lastMidiState = st;
+}
+
+void StemView::mouseMove (const juce::MouseEvent& e)
+{
+    const bool onPlay = playArea().expanded (4).contains (e.getPosition());
+    const bool onMidi = midiArea().contains (e.getPosition());
+    const bool midiDone = processor.midi.getState (file) == MidiConverter::State::done;
+    setMouseCursor (onPlay || (onMidi && ! midiDone) ? juce::MouseCursor::PointingHandCursor
+                                                     : juce::MouseCursor::DraggingHandCursor);
+    repaint (midiArea().expanded (2));
+}
+
+void StemView::mouseDown (const juce::MouseEvent& e)
 {
     dragStarted = false;
+    pressedOnMidi = midiArea().contains (e.getPosition());
 }
 
 void StemView::mouseDrag (const juce::MouseEvent& e)
@@ -104,18 +189,39 @@ void StemView::mouseDrag (const juce::MouseEvent& e)
     if (dragStarted || e.getDistanceFromDragStart() < 5)
         return;
 
+    // Dragging the finished MIDI pill drags the .mid; anywhere else drags the WAV.
+    juce::File toDrag = file;
+    if (pressedOnMidi)
+    {
+        if (processor.midi.getState (file) != MidiConverter::State::done)
+            return;
+        toDrag = MidiConverter::midiFileFor (file);
+    }
+
     dragStarted = true;
-    // Hands the WAV to the OS drag system; DAWs accept it like a file from the Finder.
-    juce::DragAndDropContainer::performExternalDragDropOfFiles ({ file.getFullPathName() }, false, this);
+    // Hands the file to the OS drag system; DAWs accept it like a file from the Finder.
+    juce::DragAndDropContainer::performExternalDragDropOfFiles ({ toDrag.getFullPathName() }, false, this);
 }
 
 void StemView::mouseUp (const juce::MouseEvent& e)
 {
-    if (! dragStarted && playArea().expanded (4).contains (e.getPosition()))
+    if (dragStarted)
+        return;
+
+    if (playArea().expanded (4).contains (e.getPosition()))
     {
         processor.togglePreview (file);
         if (auto* parent = getParentComponent())
             parent->repaint();
+    }
+    else if (pressedOnMidi && midiArea().contains (e.getPosition()))
+    {
+        auto st = processor.midi.getState (file);
+        if (st == MidiConverter::State::none || st == MidiConverter::State::failed)
+        {
+            processor.midi.convert (file);
+            repaint();
+        }
     }
 }
 

@@ -553,7 +553,6 @@ void StemSplitEditor::timerCallback()
     if (separateButton.getButtonText() != (running ? "Abbrechen" : "Stems trennen"))
         updateControls();
 
-    if (processor.getPreviewFile() != juce::File())
-        for (auto* v : stemViews)
-            v->repaint();
+    for (auto* v : stemViews)
+        v->tick();
 }

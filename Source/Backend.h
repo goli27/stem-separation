@@ -16,6 +16,9 @@ namespace Backend
     // Launcher for the orchestra mode (MVSep Mega 53 via scripts/orchestra/separate.py).
     juce::File orchestraLauncher();
 
+    // Launcher for audio -> MIDI (Spotify Basic Pitch via scripts/midi/to_midi.py).
+    juce::File midiLauncher();
+
     juce::File modelDir();
 
     // Where finished stems are written: ~/Music/StemSplit

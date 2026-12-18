@@ -18,6 +18,11 @@ Oben rechts wählst du den Modus:
 |---|---|
 | Streicher, Holzbläser, Blechbläser, Percussion, Pauken, Harfe, Piano, Stimme | **MVSep Mega 53** von ZFTurbo (`mvsep_mega_model_bs_roformer_53_stems_v1.ckpt`) |
 
+**Neu in 2.0: Stems zu MIDI.** Jeder fertige Stem hat einen Knopf „→ MIDI“. Er wandelt den Stem mit
+[Spotify Basic Pitch](https://github.com/spotify/basic-pitch) (Apache-2.0) in Noten um. Danach zieht man den
+MIDI-Knopf direkt auf eine MIDI-/Instrumentenspur. Die `.mid` liegt neben der WAV. Basic Pitch erkennt Tonhöhen,
+deshalb sind Drums und Percussion ungenau. Version 1 ohne MIDI liegt auf dem Branch `v1`.
+
 Über die farbigen Chips (oder das Menü daneben) wählst du, welche Stems du brauchst.
 Es laufen nur die Modelle, die dafür nötig sind: „Nur Stimme“ braucht z. B. nur FV4 und ist deutlich schneller.
 
@@ -98,5 +103,5 @@ weniger sauber als ganze Gruppen.
 - GarageBand und andere stark gesandboxte Hosts dürfen evtl. keine Hintergrundprozesse starten.
   Logic, Ableton, FL Studio, Bitwig, Reaper und Cubase sollten funktionieren.
 - Lizenzen: JUCE (AGPLv3 oder kommerzielle JUCE-Lizenz), audio-separator (MIT),
-  `scripts/orchestra/models` stammt aus [Music-Source-Separation-Training](https://github.com/ZFTurbo/Music-Source-Separation-Training) (MIT, siehe `scripts/orchestra/LICENSE-MSST`).
+  Basic Pitch (Apache-2.0, Spotify), `scripts/orchestra/models` stammt aus [Music-Source-Separation-Training](https://github.com/ZFTurbo/Music-Source-Separation-Training) (MIT, siehe `scripts/orchestra/LICENSE-MSST`).
   Die Modellgewichte gehören ihren Autoren (Gabox, jarredou, ZFTurbo/MVSep); vor kommerzieller Weitergabe deren Bedingungen prüfen.

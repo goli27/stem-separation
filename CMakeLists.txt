@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(StemSplit VERSION 0.1.0)
+project(StemSplit VERSION 2.0.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -42,6 +42,7 @@ target_sources(StemSplit PRIVATE
     Source/PluginEditor.cpp
     Source/SeparatorJob.cpp
     Source/StemView.cpp
+    Source/MidiConverter.cpp
     Source/Backend.cpp)
 
 target_compile_definitions(StemSplit PUBLIC

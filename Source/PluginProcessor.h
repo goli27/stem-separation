@@ -4,6 +4,7 @@
 #include <juce_audio_devices/juce_audio_devices.h>
 #include "SeparatorJob.h"
 #include "Stems.h"
+#include "MidiConverter.h"
 
 class StemSplitProcessor : public juce::AudioProcessor
 {
@@ -60,6 +61,7 @@ public:
     double getPreviewPosition() const;                 // 0..1
 
     juce::AudioFormatManager formatManager;
+    MidiConverter midi;
 
 private:
     SeparatorJob job;

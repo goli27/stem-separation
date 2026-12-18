@@ -36,7 +36,10 @@ export UV_CACHE_DIR="$DIR/uv-cache"
 echo "Richte Python-Umgebung ein (dauert ein paar Minuten) ..."
 rm -rf "$DIR/venv"
 "$DIR/bin/uv" venv --python 3.12 --managed-python "$DIR/venv"
-"$DIR/bin/uv" pip install --python "$DIR/venv/bin/python" "audio-separator[cpu]==0.49.1" audioread imageio-ffmpeg
+"$DIR/bin/uv" pip install --python "$DIR/venv/bin/python" "audio-separator[cpu]==0.49.1" audioread imageio-ffmpeg pretty-midi mir-eval
+# Spotify Basic Pitch for audio -> MIDI. --no-deps: we use its ONNX model via onnxruntime
+# (already installed), its TensorFlow pin would clash with numpy 2.
+"$DIR/bin/uv" pip install --python "$DIR/venv/bin/python" --no-deps "basic-pitch==0.4.0"
 rm -rf "$DIR/uv-cache"
 
 # ffmpeg from imageio-ffmpeg, so no Homebrew is needed
@@ -64,6 +67,17 @@ export PYTHONUNBUFFERED=1
 exec "$DIR/venv/bin/python" -I "$DIR/orchestra/separate.py" "\$@"
 LAUNCH
 chmod +x "$DIR/stemsplit-orchestra.sh"
+
+# Audio -> MIDI launcher
+rm -rf "$DIR/midi"
+cp -R "$HERE/midi" "$DIR/midi"
+cat > "$DIR/stemsplit-midi.sh" <<LAUNCH
+#!/bin/bash
+export PATH="$DIR/bin:$DIR/venv/bin:/usr/bin:/bin"
+export PYTHONUNBUFFERED=1
+exec "$DIR/venv/bin/python" -I "$DIR/midi/to_midi.py" "\$@"
+LAUNCH
+chmod +x "$DIR/stemsplit-midi.sh"
 
 echo "Lade Modelle (einmalig, ca. 2,9 GB)..."
 "$DIR/stemsplit-backend.sh" --download_model_only -m mel_band_roformer_vocals_fv4_gabox.ckpt --model_file_dir "$DIR/models"

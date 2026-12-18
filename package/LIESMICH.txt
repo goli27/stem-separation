@@ -46,6 +46,10 @@ Benutzung
    (farbige Knöpfe oder das Menü daneben).
 4. "Stems trennen" klicken. Die Dauer hängt von Songlänge und Qualität ab.
 5. ▶ zum Vorhören, Zeile anfassen und auf eine Spur in der DAW ziehen.
+6. MIDI: Auf "→ MIDI" klicken. Nach wenigen Sekunden wird daraus ein
+   farbiger "MIDI"-Knopf. Diesen Knopf auf eine MIDI-/Instrumentenspur
+   ziehen. (Funktioniert am besten mit Stimme, Bass, Piano, Streichern
+   und Bläsern; bei Drums ist das Ergebnis ungenau.)
 
 Die Dateien liegen danach in Musik > StemSplit > <Songname>.
 
@@ -64,4 +68,4 @@ Diese drei Ordner/Dateien löschen:
 (Im Finder: Gehe zu > Gehe zu Ordner ... und den Pfad einfügen.)
 
 Modelle: Gabox Mel-Band Roformer FV4, BS-Roformer SW (jarredou),
-MVSep Mega 53 (ZFTurbo). Nur für den privaten Gebrauch weitergeben.
+MVSep Mega 53 (ZFTurbo), Basic Pitch (Spotify) für MIDI. Nur für den privaten Gebrauch weitergeben.
