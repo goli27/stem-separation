@@ -5,14 +5,16 @@
 // The install scripts in /scripts put everything into this folder.
 namespace Backend
 {
-    // e.g. ~/Library/Application Support/StemSplit  (macOS)
-    //      %APPDATA%\StemSplit                       (Windows)
+    // ~/Library/Application Support/StemSplit
     juce::File supportDir();
 
     // Wrapper script created by the installer. It sets PATH (so ffmpeg is found
     // even when the DAW starts us with a minimal environment) and then runs
     // audio-separator from the private venv.
     juce::File launcher();
+
+    // Launcher for the orchestra mode (MVSep Mega 53 via scripts/orchestra/separate.py).
+    juce::File orchestraLauncher();
 
     juce::File modelDir();
 

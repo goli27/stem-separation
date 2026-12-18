@@ -1,17 +1,18 @@
 #include "StemView.h"
 #include "PluginProcessor.h"
+#include "Stems.h"
+#include "Style.h"
 
 StemView::StemView (StemSplitProcessor& p, const juce::File& f, juce::AudioThumbnailCache& cache)
-    : processor (p), file (f), thumbnail (256, p.formatManager, cache)
+    : processor (p), file (f), thumbnail (512, p.formatManager, cache)
 {
-    label = file.getFileNameWithoutExtension().fromLastOccurrenceOf (" - ", false, false);
-    if (label.isEmpty())
-        label = file.getFileNameWithoutExtension();
+    auto t = Stems::typeFromFile (file);
+    label  = t >= 0 ? Stems::displayName ((Stems::Type) t) : file.getFileNameWithoutExtension();
+    colour = t >= 0 ? Stems::colour ((Stems::Type) t) : Style::secondary;
 
     thumbnail.addChangeListener (this);
     thumbnail.setSource (new juce::FileInputSource (file));
-    setMouseCursor (juce::MouseCursor::DraggingHandCursor);
-    setTooltip ("In die DAW ziehen");
+    setTooltip (file.getFileName() + juce::String::fromUTF8 (" \xe2\x80\x93 in die DAW ziehen"));
 }
 
 StemView::~StemView()
@@ -19,66 +20,79 @@ StemView::~StemView()
     thumbnail.removeChangeListener (this);
 }
 
-juce::Colour StemView::stemColour() const
-{
-    auto l = label.toLowerCase();
-    if (l.contains ("vocal"))  return juce::Colour (0xffff6b8b);
-    if (l.contains ("drum"))   return juce::Colour (0xffffb347);
-    if (l.contains ("bass"))   return juce::Colour (0xff6bc5ff);
-    if (l.contains ("guitar")) return juce::Colour (0xff9be15d);
-    if (l.contains ("piano"))  return juce::Colour (0xffc792ea);
-    return juce::Colour (0xffb0b8c4);
-}
-
 void StemView::paint (juce::Graphics& g)
 {
-    auto bounds = getLocalBounds().toFloat().reduced (1.0f);
-    auto colour = stemColour();
-
-    g.setColour (juce::Colour (0xff23262d));
-    g.fillRoundedRectangle (bounds, 6.0f);
-
-    // play / stop
-    auto pa = playArea().toFloat();
     const bool playing = processor.getPreviewFile() == file;
-    g.setColour (colour);
+    const bool hover = isMouseOver (true);
+
+    if (hover)
+    {
+        g.setColour (Style::cardHover);
+        g.fillRoundedRectangle (getLocalBounds().toFloat().reduced (4.0f, 2.0f), Style::controlRadius);
+    }
+
+    // play / stop: circle in the stem colour
+    auto pa = playArea().toFloat();
+    g.setColour (colour.withAlpha (playing ? 1.0f : 0.18f));
+    g.fillEllipse (pa);
+    g.setColour (playing ? juce::Colours::black.withAlpha (0.8f) : colour);
     if (playing)
-        g.fillRect (pa.withSizeKeepingCentre (10.0f, 10.0f));
+        g.fillRoundedRectangle (pa.withSizeKeepingCentre (8.0f, 8.0f), 1.5f);
     else
     {
         juce::Path tri;
         auto c = pa.getCentre();
-        tri.addTriangle (c.x - 4.0f, c.y - 6.0f, c.x - 4.0f, c.y + 6.0f, c.x + 6.0f, c.y);
+        tri.addTriangle (c.x - 3.0f, c.y - 5.0f, c.x - 3.0f, c.y + 5.0f, c.x + 5.0f, c.y);
         g.fillPath (tri);
     }
 
-    auto area = getLocalBounds().withTrimmedLeft (36).reduced (4, 4);
-    auto labelArea = area.removeFromLeft (90);
-    g.setColour (juce::Colours::white.withAlpha (0.9f));
-    g.setFont (juce::FontOptions (14.0f, juce::Font::bold));
-    g.drawText (label, labelArea, juce::Justification::centredLeft);
+    auto area = getLocalBounds().withTrimmedLeft (44).withTrimmedRight (12);
+
+    // name
+    g.setColour (Style::label);
+    g.setFont (Style::body());
+    g.drawText (label, area.removeFromLeft (92), juce::Justification::centredLeft);
+
+    // drag handle (three lines), signals "grab me"
+    auto handle = area.removeFromRight (16).toFloat().withSizeKeepingCentre (12.0f, 9.0f);
+    g.setColour (hover ? Style::secondary : Style::tertiary);
+    for (int i = 0; i < 3; ++i)
+        g.fillRoundedRectangle (handle.getX(), handle.getY() + (float) i * 4.0f, handle.getWidth(), 1.4f, 0.7f);
+    area.removeFromRight (10);
 
     // waveform
-    auto wave = area.reduced (2, 2);
-    g.setColour (colour.withAlpha (0.85f));
+    auto wave = area.reduced (0, 9);
     if (thumbnail.getTotalLength() > 0.0)
-        thumbnail.drawChannels (g, wave, 0.0, thumbnail.getTotalLength(), 1.0f);
+    {
+        g.setColour (colour.withAlpha (0.9f));
+        thumbnail.drawChannel (g, wave, 0.0, thumbnail.getTotalLength(), 0, 1.0f);
+
+        if (playing)
+        {
+            auto x = (float) wave.getX() + (float) wave.getWidth() * (float) processor.getPreviewPosition();
+            g.setColour (Style::label);
+            g.fillRect (x - 0.5f, (float) wave.getY() - 3.0f, 1.5f, (float) wave.getHeight() + 6.0f);
+        }
+    }
     else
     {
-        g.setColour (juce::Colours::grey);
-        g.setFont (12.0f);
-        g.drawText ("lade...", wave, juce::Justification::centred);
+        g.setColour (Style::tertiary);
+        g.setFont (Style::small());
+        g.drawText ("Lade Wellenform ...", wave, juce::Justification::centredLeft);
     }
 
-    if (playing)
+    if (drawSeparator && ! hover)
     {
-        auto x = (float) wave.getX() + (float) wave.getWidth() * (float) processor.getPreviewPosition();
-        g.setColour (juce::Colours::white);
-        g.drawVerticalLine ((int) x, (float) wave.getY(), (float) wave.getBottom());
+        g.setColour (Style::separator);
+        g.fillRect (44.0f, (float) getHeight() - 0.5f, (float) getWidth() - 56.0f, 0.5f);
     }
 }
 
-void StemView::resized() {}
+void StemView::mouseMove (const juce::MouseEvent& e)
+{
+    setMouseCursor (playArea().expanded (4).contains (e.getPosition()) ? juce::MouseCursor::PointingHandCursor
+                                                                        : juce::MouseCursor::DraggingHandCursor);
+}
 
 void StemView::mouseDown (const juce::MouseEvent&)
 {
@@ -87,17 +101,17 @@ void StemView::mouseDown (const juce::MouseEvent&)
 
 void StemView::mouseDrag (const juce::MouseEvent& e)
 {
-    if (dragStarted || e.getDistanceFromDragStart() < 6)
+    if (dragStarted || e.getDistanceFromDragStart() < 5)
         return;
 
     dragStarted = true;
-    // Hands the WAV file to the OS drag system; DAWs accept it like a file from Finder/Explorer.
+    // Hands the WAV to the OS drag system; DAWs accept it like a file from the Finder.
     juce::DragAndDropContainer::performExternalDragDropOfFiles ({ file.getFullPathName() }, false, this);
 }
 
 void StemView::mouseUp (const juce::MouseEvent& e)
 {
-    if (! dragStarted && playArea().contains (e.getPosition()))
+    if (! dragStarted && playArea().expanded (4).contains (e.getPosition()))
     {
         processor.togglePreview (file);
         if (auto* parent = getParentComponent())

@@ -59,8 +59,8 @@ void StemSplitProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
 void StemSplitProcessor::startSeparation()
 {
     stopPreview();
-    if (inputFile.existsAsFile())
-        job.start (inputFile, overlap);
+    if (inputFile.existsAsFile() && getStemMask() != 0)
+        job.start (inputFile, overlap, getStemMask(), orchestraMode);
 }
 
 bool StemSplitProcessor::pollJob()
@@ -115,6 +115,9 @@ void StemSplitProcessor::getStateInformation (juce::MemoryBlock& destData)
     juce::XmlElement xml ("StemSplit");
     xml.setAttribute ("input", inputFile.getFullPathName());
     xml.setAttribute ("overlap", overlap);
+    xml.setAttribute ("stems", stemMask);
+    xml.setAttribute ("orchestraStems", orchestraMask);
+    xml.setAttribute ("orchestra", orchestraMode);
     for (auto& s : stems)
         xml.createNewChildElement ("Stem")->setAttribute ("path", s.getFullPathName());
     copyXmlToBinary (xml, destData);
@@ -129,6 +132,9 @@ void StemSplitProcessor::setStateInformation (const void* data, int sizeInBytes)
             auto in = xml->getStringAttribute ("input");
             inputFile = in.isNotEmpty() ? juce::File (in) : juce::File();
             overlap = xml->getIntAttribute ("overlap", 8);
+            stemMask = xml->getIntAttribute ("stems", Stems::defaultMask());
+            orchestraMask = xml->getIntAttribute ("orchestraStems", Stems::defaultOrchestraMask());
+            orchestraMode = xml->getBoolAttribute ("orchestra", false);
             stems.clear();
             for (auto* e : xml->getChildWithTagNameIterator ("Stem"))
             {

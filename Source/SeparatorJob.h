@@ -1,6 +1,7 @@
 #pragma once
 #include <juce_core/juce_core.h>
 #include <atomic>
+#include <functional>
 
 // Runs the audio-separator backend on one file in a background thread.
 // All public getters are thread-safe so the editor can poll them from a Timer.
@@ -12,7 +13,7 @@ public:
     SeparatorJob();
     ~SeparatorJob() override;
 
-    void start (const juce::File& input, int overlap);
+    void start (const juce::File& input, int overlap, int stemMask, bool orchestraMode);
     void cancel();
 
     State getState() const           { return state.load(); }
@@ -26,10 +27,14 @@ private:
     void parseOutput (const juce::String& chunk);
     // Runs one audio-separator pass. Returns true on exit code 0.
     bool runPass (const juce::String& model, const juce::File& outDir, const juce::StringArray& extraArgs);
+    bool runProcess (const juce::StringArray& args);
+    void runOrchestra (const juce::File& outDir, const juce::String& baseName, std::function<void()> failWithLog);
     juce::Array<juce::File> collectAndRename (const juce::File& outDir, const juce::String& baseName);
 
     juce::File inputFile;
     int overlap = 8;
+    int stemMask = 0;
+    bool orchestraMode = false;
     int passIndex = 0, numPasses = 2;
     juce::String passLabel;
 

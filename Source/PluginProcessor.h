@@ -3,6 +3,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_audio_devices/juce_audio_devices.h>
 #include "SeparatorJob.h"
+#include "Stems.h"
 
 class StemSplitProcessor : public juce::AudioProcessor
 {
@@ -37,6 +38,11 @@ public:
     juce::File getInputFile() const                    { return inputFile; }
     void setOverlap (int o)                            { overlap = o; }
     int getOverlap() const                             { return overlap; }
+    // The stem selection is kept separately for band and orchestra mode.
+    void setStemMask (int m)                           { (orchestraMode ? orchestraMask : stemMask) = m; }
+    int getStemMask() const                            { return orchestraMode ? orchestraMask : stemMask; }
+    void setOrchestraMode (bool b)                     { orchestraMode = b; }
+    bool isOrchestraMode() const                       { return orchestraMode; }
 
     void startSeparation();
     void cancelSeparation()                            { job.cancel(); }
@@ -61,6 +67,9 @@ private:
     juce::File inputFile;
     juce::Array<juce::File> stems;
     int overlap = 8;
+    int stemMask = Stems::defaultMask();
+    int orchestraMask = Stems::defaultOrchestraMask();
+    bool orchestraMode = false;
 
     juce::AudioTransportSource transport;
     std::unique_ptr<juce::AudioFormatReaderSource> readerSource;

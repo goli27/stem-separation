@@ -13,14 +13,8 @@ juce::File supportDir()
    #endif
 }
 
-juce::File launcher()
-{
-   #if JUCE_WINDOWS
-    return supportDir().getChildFile ("stemsplit-backend.cmd");
-   #else
-    return supportDir().getChildFile ("stemsplit-backend.sh");
-   #endif
-}
+juce::File launcher()          { return supportDir().getChildFile ("stemsplit-backend.sh"); }
+juce::File orchestraLauncher() { return supportDir().getChildFile ("stemsplit-orchestra.sh"); }
 
 juce::File modelDir()   { return supportDir().getChildFile ("models"); }
 

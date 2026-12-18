@@ -2,6 +2,38 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "PluginProcessor.h"
 #include "StemView.h"
+#include "Stems.h"
+#include "Style.h"
+
+// Pill-shaped toggle for one stem type.
+class StemChip : public juce::Button
+{
+public:
+    explicit StemChip (Stems::Type t);
+    void paintButton (juce::Graphics&, bool over, bool down) override;
+    int idealWidth() const;
+    const Stems::Type type;
+};
+
+// Two-segment control (macOS NSSegmentedControl look): Band | Orchester.
+class SegmentedControl : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    SegmentedControl (juce::StringArray labelsToUse) : labels (std::move (labelsToUse))
+    {
+        setMouseCursor (juce::MouseCursor::PointingHandCursor);
+        setWantsKeyboardFocus (true);
+    }
+    void paint (juce::Graphics&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    bool keyPressed (const juce::KeyPress&) override;
+    void setSelected (int i)  { selected = i; repaint(); }
+    int getSelected() const   { return selected; }
+    std::function<void (int)> onChange;
+private:
+    juce::StringArray labels;
+    int selected = 0;
+};
 
 class StemSplitEditor : public juce::AudioProcessorEditor,
                         public juce::DragAndDropContainer,
@@ -15,6 +47,8 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     void mouseUp (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override;
 
     bool isInterestedInFileDrag (const juce::StringArray&) override;
     void fileDragEnter (const juce::StringArray&, int, int) override  { dragHover = true;  repaint(); }
@@ -25,24 +59,36 @@ private:
     void timerCallback() override;
     void rebuildStemViews();
     void chooseFile();
-    void updateButtons();
-    juce::Rectangle<int> dropZone() const;
+    void updateControls();
+    void syncPresetBox();
+    void applyPreset (int id);
+    bool isRunning() const;
 
+    void setMode (bool orchestra);
+
+    juce::Rectangle<int> dropZone() const     { return { 20, 56, getWidth() - 40, 64 }; }
+    juce::Rectangle<int> listCard() const     { return { 20, listY, getWidth() - 40, getHeight() - listY - 20 }; }
+    int statusY = 246, listY = 284;           // computed in resized()
+
+    AppleLookAndFeel lnf;
     StemSplitProcessor& processor;
     juce::AudioThumbnailCache thumbCache { 16 };
     juce::OwnedArray<StemView> stemViews;
+    juce::OwnedArray<StemChip> chips;
 
+    juce::ComboBox presetBox, qualityBox;
+    SegmentedControl modeControl { { "Band", "Orchester" } };
     juce::TextButton separateButton { "Stems trennen" };
-    juce::TextButton folderButton { "Ordner" };
-    juce::ComboBox overlapBox;
-    juce::Label overlapLabel { {}, "Overlap" };
-    double progressValue = 0.0;
-    juce::ProgressBar progressBar { progressValue };
-    juce::Label statusLabel;
-    juce::TooltipWindow tooltips { this };
+    juce::TextButton finderButton { "Im Finder zeigen" };
+    juce::TooltipWindow tooltips { this, 600 };
+
+    juce::String status;
+    double progress = -1.0;
+    float spinnerPhase = 0.0f;
+    bool hasError = false;
 
     std::unique_ptr<juce::FileChooser> chooser;
-    bool dragHover = false;
+    bool dragHover = false, dropHover = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (StemSplitEditor)
 };

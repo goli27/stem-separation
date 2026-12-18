@@ -1,5 +1,6 @@
 #include "SeparatorJob.h"
 #include "Backend.h"
+#include "Stems.h"
 
 SeparatorJob::SeparatorJob() : juce::Thread ("StemSplit separator") {}
 
@@ -9,8 +10,10 @@ SeparatorJob::~SeparatorJob()
     stopThread (5000);
 }
 
-void SeparatorJob::start (const juce::File& input, int overlapToUse)
+void SeparatorJob::start (const juce::File& input, int overlapToUse, int mask, bool orchestra)
 {
+    stemMask = mask;
+    orchestraMode = orchestra;
     cancel();
     stopThread (5000);
 
@@ -83,7 +86,7 @@ void SeparatorJob::parseOutput (const juce::String& chunk)
             {
                 auto value = line.substring (start, pct).getIntValue();
                 progress = (passIndex + value / 100.0) / numPasses;
-                setStatus (passLabel + "... " + juce::String (value) + "%");
+                setStatus ("Trenne " + passLabel + " ... " + juce::String (value) + " %");
                 return;
             }
         }
@@ -94,7 +97,7 @@ void SeparatorJob::parseOutput (const juce::String& chunk)
         }
         if (line.containsIgnoreCase ("Loading model"))
         {
-            setStatus (passLabel + ": lade Modell...");
+            setStatus ("Lade Modell (" + passLabel + ") ...");
             return;
         }
     }
@@ -102,33 +105,22 @@ void SeparatorJob::parseOutput (const juce::String& chunk)
 
 bool SeparatorJob::runPass (const juce::String& model, const juce::File& outDir, const juce::StringArray& extraArgs)
 {
-    auto launcher = Backend::launcher();
-
-    juce::StringArray args;
-   #if ! JUCE_WINDOWS
-    args.add (launcher.getFullPathName());
-   #endif
-    args.add (inputFile.getFullPathName());
-    args.addArray ({ "-m", model,
-                     "--model_file_dir", Backend::modelDir().getFullPathName(),
-                     "--output_dir", outDir.getFullPathName(),
-                     "--output_format", "WAV",
-                     "--mdxc_overlap", juce::String (overlap) });
+    juce::StringArray args { Backend::launcher().getFullPathName(), inputFile.getFullPathName(),
+                             "-m", model,
+                             "--model_file_dir", Backend::modelDir().getFullPathName(),
+                             "--output_dir", outDir.getFullPathName(),
+                             "--output_format", "WAV",
+                             "--mdxc_overlap", juce::String (overlap) };
     args.addArray (extraArgs);
+    return runProcess (args);
+}
 
+bool SeparatorJob::runProcess (const juce::StringArray& args)
+{
     auto proc = std::make_unique<juce::ChildProcess>();
     bool started = false;
 
-   #if JUCE_WINDOWS
-    // .cmd files must go through cmd.exe; /s + outer quotes keep inner quoting intact.
-    juce::String cmdLine = "cmd.exe /s /c \"" + launcher.getFullPathName().quoted();
-    for (auto& a : args)
-        cmdLine << " " << a.quoted();
-    cmdLine << "\"";
-    started = proc->start (cmdLine, juce::ChildProcess::wantStdOut | juce::ChildProcess::wantStdErr);
-   #else
     started = proc->start (args, juce::ChildProcess::wantStdOut | juce::ChildProcess::wantStdErr);
-   #endif
 
     if (! started)
     {
@@ -141,18 +133,25 @@ bool SeparatorJob::runPass (const juce::String& model, const juce::File& outDir,
         const juce::ScopedLock sl (lock);
         process = std::move (proc);
     }
-    setStatus (passLabel + ": lade Modell...");
+    setStatus ("Lade Modell (" + passLabel + ") ...");
 
-    char buffer[2048];
-    for (;;)
+    // ChildProcess::readProcessOutput uses fread, which blocks until the buffer is full.
+    // Read byte by byte and hand over complete lines (\n or \r) so progress shows live.
+    juce::MemoryOutputStream line;
+    char c = 0;
+    while (p->readProcessOutput (&c, 1) == 1)
     {
-        auto n = p->readProcessOutput (buffer, sizeof (buffer));
-        if (n <= 0)
-            break;
-        parseOutput (juce::String::fromUTF8 (buffer, n));
+        line.writeByte (c);
+        if (c == '\n' || c == '\r' || line.getDataSize() > 4096)
+        {
+            parseOutput (line.toUTF8());
+            line.reset();
+        }
         if (threadShouldExit() || cancelRequested)
             break;
     }
+    if (line.getDataSize() > 0)
+        parseOutput (line.toUTF8());
 
     const juce::ScopedLock sl (lock);
     if (cancelRequested)
@@ -166,9 +165,10 @@ bool SeparatorJob::runPass (const juce::String& model, const juce::File& outDir,
 
 void SeparatorJob::run()
 {
-    if (! Backend::launcher().existsAsFile())
+    if (! (orchestraMode ? Backend::orchestraLauncher() : Backend::launcher()).existsAsFile())
     {
-        setStatus ("Backend fehlt. Bitte zuerst das Install-Script ausfuehren (siehe README).");
+        setStatus (juce::String ("Backend fehlt. Bitte scripts/install-backend-mac.sh im Terminal starten.")
+                   + (orchestraMode ? " (Orchester-Modus braucht die neue Version des Scripts.)" : ""));
         state = State::failed;
         return;
     }
@@ -192,19 +192,41 @@ void SeparatorJob::run()
         state = State::failed;
     };
 
-    // Pass 1: Gabox Mel-Band Roformer FV4 -> Vocals only.
-    passIndex = 0;
-    passLabel = "Vocals (Mel-Band Roformer FV4)";
-    auto vocalsDir = outDir.getChildFile (".pass_vocals");
-    vocalsDir.createDirectory();
-    bool ok = runPass (Backend::vocalsModel, vocalsDir, { "--single_stem", "Vocals" });
-
-    // Pass 2: BS-Roformer SW -> drums, bass, guitar, piano, other (its vocals are discarded).
-    auto instDir = outDir.getChildFile (".pass_instruments");
-    if (ok && ! cancelRequested)
+    if (orchestraMode)
     {
-        passIndex = 1;
-        passLabel = "Drums/Bass/Other (BS-Roformer SW)";
+        runOrchestra (outDir, baseName, failWithLog);
+        return;
+    }
+
+    const bool wantsVocalModel = Stems::has (stemMask, Stems::vocals) || Stems::has (stemMask, Stems::instrumental);
+    bool wantsInstrumentModel = false;
+    for (auto t : { Stems::drums, Stems::bass, Stems::guitar, Stems::piano, Stems::other })
+        wantsInstrumentModel = wantsInstrumentModel || Stems::has (stemMask, t);
+
+    numPasses = (wantsVocalModel ? 1 : 0) + (wantsInstrumentModel ? 1 : 0);
+    passIndex = 0;
+    bool ok = numPasses > 0;
+
+    // Pass 1: Gabox Mel-Band Roformer FV4 -> Vocals and/or Instrumental.
+    auto vocalsDir = outDir.getChildFile (".pass_vocals");
+    if (ok && wantsVocalModel)
+    {
+        passLabel = "Stimme";
+        vocalsDir.createDirectory();
+        juce::StringArray extra;
+        if (! Stems::has (stemMask, Stems::instrumental))
+            extra.addArray ({ "--single_stem", "Vocals" });
+        else if (! Stems::has (stemMask, Stems::vocals))
+            extra.addArray ({ "--single_stem", "Instrumental" });
+        ok = runPass (Backend::vocalsModel, vocalsDir, extra);
+        ++passIndex;
+    }
+
+    // Pass 2: BS-Roformer SW -> drums, bass, guitar, piano, other.
+    auto instDir = outDir.getChildFile (".pass_instruments");
+    if (ok && wantsInstrumentModel && ! cancelRequested)
+    {
+        passLabel = "Instrumente";
         instDir.createDirectory();
         ok = runPass (Backend::instrumentsModel, instDir, {});
     }
@@ -223,13 +245,21 @@ void SeparatorJob::run()
         return;
     }
 
+    // Keep only what was asked for. The SW model's own vocals are always dropped,
+    // because FV4 is the better vocal model.
     juce::Array<juce::File> stems;
     for (auto& f : collectAndRename (vocalsDir, baseName))
-        if (f.getFileName().containsIgnoreCase ("vocal"))
+    {
+        auto t = Stems::typeFromFile (f);
+        if (t >= 0 && Stems::fromVocalModel ((Stems::Type) t) && Stems::has (stemMask, (Stems::Type) t))
             stems.add (f);
+    }
     for (auto& f : collectAndRename (instDir, baseName))
-        if (! f.getFileName().containsIgnoreCase ("vocal"))
+    {
+        auto t = Stems::typeFromFile (f);
+        if (t >= 0 && ! Stems::fromVocalModel ((Stems::Type) t) && Stems::has (stemMask, (Stems::Type) t))
             stems.add (f);
+    }
 
     // Move the kept stems into the song folder and drop the temp folders.
     juce::Array<juce::File> finalStems;
@@ -258,7 +288,6 @@ void SeparatorJob::run()
 
 juce::Array<juce::File> SeparatorJob::collectAndRename (const juce::File& dir, const juce::String& baseName)
 {
-    static const juce::StringArray order { "Vocals", "Drums", "Bass", "Guitar", "Piano", "Other" };
 
     juce::Array<juce::File> out;
     for (auto& f : dir.findChildFiles (juce::File::findFiles, false, "*.wav"))
@@ -276,11 +305,65 @@ juce::Array<juce::File> SeparatorJob::collectAndRename (const juce::File& dir, c
 
     auto rank = [] (const juce::File& f)
     {
-        for (int i = 0; i < order.size(); ++i)
-            if (f.getFileNameWithoutExtension().endsWithIgnoreCase (order[i]))
-                return i;
-        return order.size();
+        auto t = Stems::typeFromFile (f);
+        return t < 0 ? (int) Stems::numTypes : t;
     };
     std::sort (out.begin(), out.end(), [&] (const juce::File& a, const juce::File& b) { return rank (a) < rank (b); });
     return out;
+}
+
+void SeparatorJob::runOrchestra (const juce::File& outDir, const juce::String& baseName, std::function<void()> failWithLog)
+{
+    juce::StringArray ids;
+    for (int i = 0; i < Stems::numTypes; ++i)
+        if (Stems::has (stemMask, (Stems::Type) i) && Stems::orchestraId ((Stems::Type) i).isNotEmpty())
+            ids.add (Stems::orchestraId ((Stems::Type) i));
+
+    numPasses = 1;
+    passIndex = 0;
+    passLabel = "Orchester";
+    auto passDir = outDir.getChildFile (".pass_orchestra");
+    passDir.createDirectory();
+
+    // Mega 53 is large; overlap above 4 costs a lot of time for little gain.
+    const bool ok = ! ids.isEmpty()
+                 && runProcess ({ Backend::orchestraLauncher().getFullPathName(), inputFile.getFullPathName(),
+                                  "--model_dir", Backend::modelDir().getFullPathName(),
+                                  "--output_dir", passDir.getFullPathName(),
+                                  "--stems", ids.joinIntoString (","),
+                                  "--overlap", juce::String (juce::jmin (overlap, 4)) });
+
+    if (cancelRequested)
+    {
+        outDir.deleteRecursively();
+        setStatus ("Abgebrochen.");
+        state = State::cancelled;
+        return;
+    }
+    if (! ok)
+    {
+        failWithLog();
+        return;
+    }
+
+    juce::Array<juce::File> finalStems;
+    for (auto& f : collectAndRename (passDir, baseName))
+    {
+        auto target = outDir.getChildFile (f.getFileName());
+        finalStems.add (f.moveFileTo (target) ? target : f);
+    }
+    passDir.deleteRecursively();
+
+    if (finalStems.isEmpty())
+    {
+        failWithLog();
+        return;
+    }
+    {
+        const juce::ScopedLock sl (lock);
+        results = finalStems;
+    }
+    progress = 1.0;
+    setStatus ("Fertig. Stems in die DAW ziehen.");
+    state = State::finished;
 }

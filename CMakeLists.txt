@@ -36,6 +36,8 @@ juce_add_plugin(StemSplit
     AU_MAIN_TYPE kAudioUnitType_Effect)
 
 target_sources(StemSplit PRIVATE
+    Source/Stems.h
+    Source/Style.h
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp
     Source/SeparatorJob.cpp

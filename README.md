@@ -1,14 +1,28 @@
 # StemSplit
 
-VST3/AU-Plugin für macOS, das einen Song in **6 Stems** trennt und sie als kleine Wellenformen anzeigt.
+VST3/AU-Plugin für macOS, das einen Song in Stems trennt und sie als kleine Wellenformen anzeigt.
 Jeden Stem einfach per Drag & Drop in die DAW ziehen.
+
+Oben rechts wählst du den Modus:
+
+**Band**
 
 | Stem | Modell |
 |---|---|
-| Vocals | Gabox **Mel-Band Roformer FV4** (`mel_band_roformer_vocals_fv4_gabox.ckpt`) |
-| Drums, Bass, Guitar, Piano, Other | **BS-Roformer SW** (`BS-Roformer-SW.ckpt`) |
+| Stimme, Begleitung | Gabox **Mel-Band Roformer FV4** (`mel_band_roformer_vocals_fv4_gabox.ckpt`) |
+| Drums, Bass, Gitarre, Piano, Rest | **BS-Roformer SW** (`BS-Roformer-SW.ckpt`) |
 
-Overlap ist standardmäßig **8** (im Plugin umstellbar: 2 / 4 / 8 / 16).
+**Orchester** (experimentell)
+
+| Stem | Modell |
+|---|---|
+| Streicher, Holzbläser, Blechbläser, Percussion, Pauken, Harfe, Piano, Stimme | **MVSep Mega 53** von ZFTurbo (`mvsep_mega_model_bs_roformer_53_stems_v1.ckpt`) |
+
+Über die farbigen Chips (oder das Menü daneben) wählst du, welche Stems du brauchst.
+Es laufen nur die Modelle, die dafür nötig sind: „Nur Stimme“ braucht z. B. nur FV4 und ist deutlich schneller.
+
+Qualität: Schnell / Ausgewogen / **Hoch** / Maximal entspricht Overlap 2 / 4 / **8** / 16.
+Im Orchester-Modus wird Overlap auf maximal 4 begrenzt, weil das Modell sehr groß ist.
 
 ## So funktioniert's
 
@@ -19,7 +33,8 @@ Die Stems landen in `~/Music/StemSplit/<Songname>/` und bleiben dort, damit die 
 
 ## 1. Backend installieren (einmalig)
 
-Braucht Python 3.10 bis 3.13 und ca. 5 GB Platz (PyTorch + 1,6 GB Modelle).
+Braucht Python 3.10 bis 3.13 und ca. 6 GB Platz (PyTorch + 2,9 GB Modelle).
+Nach einem Update des Repos das Script einfach noch mal laufen lassen.
 
 Im Terminal:
 ```bash
@@ -55,7 +70,7 @@ Danach die DAW neu starten (Logic: ggf. Plug-in-Manager neu scannen).
 
 1. StemSplit als Effekt auf eine Spur legen.
 2. Audiodatei ins Plugin ziehen (oder auf das Feld klicken).
-3. **Stems trennen** klicken.
+3. Modus (Band / Orchester) und Stems wählen, dann **Stems trennen** klicken.
 4. Fertige Stems: ▶ zum Vorhören (läuft über den Plugin-Ausgang), Zeile anfassen und in die DAW ziehen.
    **Ordner** öffnet den Stem-Ordner im Finder.
 
@@ -66,9 +81,18 @@ Das Plugin merkt sich die Stems im Projekt, sie sind beim nächsten Öffnen wied
 Zwei große Modelle hintereinander sind rechenintensiv. Apple Silicon nutzt automatisch die GPU (MPS).
 Auf Intel-Macs (nur CPU) dauert ein Song viele Minuten; Overlap 4 halbiert grob die Zeit.
 
+## Orchester-Modus und Arbeitsspeicher
+
+Das Mega-53-Modell erkennt 53 Instrumente. StemSplit behält davon nur die gewählten Gruppen im Speicher,
+deshalb reichen etwa **7 GB RAM** (gemessen) statt der sonst empfohlenen 16 GB Grafikspeicher.
+Auf einem Mac mit 16 GB also möglichst große andere Programme schließen, solange getrennt wird.
+Die Stems ergeben zusammen nicht exakt den Originalmix, und einzelne Instrumente im Tutti trennt das Modell
+weniger sauber als ganze Gruppen.
+
 ## Hinweise
 
 - GarageBand und andere stark gesandboxte Hosts dürfen evtl. keine Hintergrundprozesse starten.
   Logic, Ableton, FL Studio, Bitwig, Reaper und Cubase sollten funktionieren.
-- Lizenzen: JUCE (AGPLv3 oder kommerzielle JUCE-Lizenz), audio-separator (MIT).
-  Die Modellgewichte gehören ihren Autoren (Gabox, jarredou); vor kommerzieller Weitergabe deren Bedingungen prüfen.
+- Lizenzen: JUCE (AGPLv3 oder kommerzielle JUCE-Lizenz), audio-separator (MIT),
+  `scripts/orchestra/models` stammt aus [Music-Source-Separation-Training](https://github.com/ZFTurbo/Music-Source-Separation-Training) (MIT, siehe `scripts/orchestra/LICENSE-MSST`).
+  Die Modellgewichte gehören ihren Autoren (Gabox, jarredou, ZFTurbo/MVSep); vor kommerzieller Weitergabe deren Bedingungen prüfen.

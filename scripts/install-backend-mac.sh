@@ -1,8 +1,11 @@
 #!/bin/bash
-# StemSplit backend installer for macOS (and Linux).
-# Creates a private Python environment with audio-separator, a bundled ffmpeg
-# and pre-downloads both models (~1.6 GB). Run once:  bash install-backend-mac.sh
+# StemSplit backend installer for macOS.
+# Creates a private Python environment with audio-separator, a bundled ffmpeg,
+# the orchestra-mode script, and pre-downloads all models (~2.9 GB).
+# Run once (and again after updates):  bash scripts/install-backend-mac.sh
 set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+MEGA_URL="https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.21"
 
 if [[ "$(uname)" == "Darwin" ]]; then
   DIR="$HOME/Library/Application Support/StemSplit"
@@ -44,9 +47,28 @@ exec "$DIR/venv/bin/audio-separator" "\$@"
 LAUNCH
 chmod +x "$DIR/stemsplit-backend.sh"
 
-echo "Lade Modelle (einmalig, ca. 1,6 GB)..."
+# Orchestra mode: MVSep Mega 53 (ZFTurbo, MIT) run by our own low-memory script
+rm -rf "$DIR/orchestra"
+cp -R "$HERE/orchestra" "$DIR/orchestra"
+cat > "$DIR/stemsplit-orchestra.sh" <<LAUNCH
+#!/bin/bash
+export PATH="$DIR/bin:$DIR/venv/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+export PYTORCH_ENABLE_MPS_FALLBACK=1
+export PYTHONUNBUFFERED=1
+exec "$DIR/venv/bin/python" -I "$DIR/orchestra/separate.py" "\$@"
+LAUNCH
+chmod +x "$DIR/stemsplit-orchestra.sh"
+
+echo "Lade Modelle (einmalig, ca. 2,9 GB)..."
 "$DIR/stemsplit-backend.sh" --download_model_only -m mel_band_roformer_vocals_fv4_gabox.ckpt --model_file_dir "$DIR/models"
 "$DIR/stemsplit-backend.sh" --download_model_only -m BS-Roformer-SW.ckpt --model_file_dir "$DIR/models"
+for f in mvsep_mega_model_bs_roformer_53_stems.yaml mvsep_mega_model_bs_roformer_53_stems_v1.ckpt; do
+  if [[ ! -s "$DIR/models/$f" ]]; then
+    echo "Lade $f ..."
+    curl -fL --progress-bar -o "$DIR/models/$f.part" "$MEGA_URL/$f"
+    mv "$DIR/models/$f.part" "$DIR/models/$f"
+  fi
+done
 
 echo ""
 echo "Fertig. StemSplit-Backend liegt in: $DIR"
