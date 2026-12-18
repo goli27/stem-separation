@@ -1,16 +1,17 @@
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
 
-// macOS dark-appearance palette and type scale (HIG: 13 pt body, 11 pt secondary, min 10 pt).
+// Shared Plugins-AUDIO palette (same values as TinySeq, DrumReplacer, RollingSampler, Replace Anything)
+// and type scale (HIG: 13 pt body, 11 pt secondary, min 10 pt).
 namespace Style
 {
-    const juce::Colour window      (0xff1e1e1e);
-    const juce::Colour card        (0xff2c2c2e);   // secondarySystemBackground
-    const juce::Colour cardHover   (0xff3a3a3c);
-    const juce::Colour separator   (0x33ffffff);
-    const juce::Colour label       (0xf2ffffff);   // primary label
-    const juce::Colour secondary   (0x99ebebf5);   // secondaryLabel
-    const juce::Colour tertiary    (0x4debebf5);   // tertiaryLabel
+    const juce::Colour window      (0xff0f1115);
+    const juce::Colour card        (0xff171a20);
+    const juce::Colour cardHover   (0xff222630);   // controls and hover
+    const juce::Colour separator   (0xff262b34);
+    const juce::Colour label       (0xffe6e8ec);   // primary text
+    const juce::Colour secondary   (0xff8b93a1);   // 5.6:1 on card
+    const juce::Colour tertiary    (0xff7f8692);   // 4.75:1 on card, still readable as text
     const juce::Colour accent      (0xff0a84ff);   // systemBlue, only for the primary action + progress
     const juce::Colour danger      (0xffff453a);   // systemRed
 
@@ -20,8 +21,8 @@ namespace Style
     inline juce::Font title()       { return juce::FontOptions (17.0f, juce::Font::bold); }
     inline juce::Font sectionHead() { return juce::FontOptions (11.0f, juce::Font::bold); }
 
-    constexpr float cardRadius = 10.0f;
-    constexpr float controlRadius = 6.0f;
+    constexpr float cardRadius = 14.0f;
+    constexpr float controlRadius = 7.0f;
 }
 
 class AppleLookAndFeel : public juce::LookAndFeel_V4
@@ -29,7 +30,7 @@ class AppleLookAndFeel : public juce::LookAndFeel_V4
 public:
     AppleLookAndFeel()
     {
-        setColour (juce::PopupMenu::backgroundColourId, juce::Colour (0xf0323234));
+        setColour (juce::PopupMenu::backgroundColourId, Style::card);
         setColour (juce::PopupMenu::textColourId, Style::label);
         setColour (juce::PopupMenu::highlightedBackgroundColourId, Style::accent);
         setColour (juce::PopupMenu::highlightedTextColourId, juce::Colours::white);
@@ -37,7 +38,7 @@ public:
         setColour (juce::ComboBox::arrowColourId, Style::secondary);
         setColour (juce::TextButton::textColourOffId, Style::label);
         setColour (juce::TextButton::textColourOnId, Style::label);
-        setColour (juce::TooltipWindow::backgroundColourId, juce::Colour (0xff3a3a3c));
+        setColour (juce::TooltipWindow::backgroundColourId, Style::cardHover);
         setColour (juce::TooltipWindow::textColourId, Style::label);
         setColour (juce::TooltipWindow::outlineColourId, juce::Colours::transparentBlack);
     }

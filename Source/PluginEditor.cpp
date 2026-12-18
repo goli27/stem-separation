@@ -85,7 +85,7 @@ void SegmentedControl::paint (juce::Graphics& g)
         auto seg = juce::Rectangle<float> (r.getX() + w * (float) i, r.getY(), w, r.getHeight());
         if (i == selected)
         {
-            g.setColour (juce::Colour (0xff636366));
+            g.setColour (Style::cardHover.brighter (0.3f));
             g.fillRoundedRectangle (seg.reduced (2.0f), 5.0f);
         }
         else if (i > 0 && i - 1 != selected)
@@ -231,10 +231,21 @@ void StemSplitEditor::paint (juce::Graphics& g)
 {
     g.fillAll (Style::window);
 
-    // Header
+    // Header (same structure as the other plugins): icon tile, name, subtitle
+    const auto tile = juce::Rectangle<float> (20.0f, 13.0f, 30.0f, 30.0f);
+    g.setColour (Style::cardHover);
+    g.fillRoundedRectangle (tile, 8.0f);
+    for (int i = 0; i < 4; ++i)
+    {
+        g.setColour (Stems::colour ((Stems::Type) i));
+        g.fillRoundedRectangle (tile.getX() + 7.0f, tile.getY() + 8.0f + (float) i * 4.0f, (float) (16 - i * 3), 2.4f, 1.2f);
+    }
     g.setColour (Style::label);
     g.setFont (Style::title());
-    g.drawText ("StemSplit", 20, 16, 200, 24, juce::Justification::centredLeft);
+    g.drawText ("StemSplit", 60, 10, 200, 20, juce::Justification::centredLeft);
+    g.setColour (Style::secondary);
+    g.setFont (Style::small());
+    g.drawText (u8 ("Trennt Songs in Stems \u00b7 auch als MIDI"), 60, 30, 260, 14, juce::Justification::centredLeft);
 
     // Drop zone
     {
@@ -279,9 +290,9 @@ void StemSplitEditor::paint (juce::Graphics& g)
     }
 
     // Section header
-    g.setColour (Style::secondary);
-    g.setFont (Style::sectionHead());
-    g.drawText (processor.isOrchestraMode() ? "INSTRUMENTENGRUPPEN" : "STEMS", 22, 134, 200, 26, juce::Justification::centredLeft);
+    g.setColour (Style::label);
+    g.setFont (Style::bodyBold());
+    g.drawText (processor.isOrchestraMode() ? "Instrumentengruppen" : "Stems", 22, 134, 200, 26, juce::Justification::centredLeft);
 
     // Progress + status
     auto statusArea = juce::Rectangle<int> (20, statusY, getWidth() - 40, 28);
