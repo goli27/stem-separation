@@ -1,11 +1,10 @@
 cmake_minimum_required(VERSION 3.22)
-# Must come before project(), otherwise CMake ignores them.
-set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "")   # current Xcode no longer accepts 10.15
-set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "")   # Universal: Apple Silicon + Intel
 project(StemSplit VERSION 2.0.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "")
+# Architecture is left to Xcode (native). CI/package pass -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64".
 
 include(FetchContent)
 if(DEFINED JUCE_DIR)
