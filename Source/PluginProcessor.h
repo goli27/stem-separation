@@ -44,6 +44,8 @@ public:
     int getStemMask() const                            { return orchestraMode ? orchestraMask : stemMask; }
     void setOrchestraMode (bool b)                     { orchestraMode = b; }
     bool isOrchestraMode() const                       { return orchestraMode; }
+    void setMidiClean (int level)                      { midiClean = level; }
+    int getMidiClean() const                           { return midiClean; }
 
     void startSeparation();
     void cancelSeparation()                            { job.cancel(); }
@@ -72,6 +74,7 @@ private:
     int stemMask = Stems::defaultMask();
     int orchestraMask = Stems::defaultOrchestraMask();
     bool orchestraMode = false;
+    int midiClean = 1;
 
     juce::AudioTransportSource transport;
     std::unique_ptr<juce::AudioFormatReaderSource> readerSource;

@@ -23,6 +23,13 @@ Oben rechts wählst du den Modus:
 MIDI-Knopf direkt auf eine MIDI-/Instrumentenspur. Die `.mid` liegt neben der WAV. Basic Pitch erkennt Tonhöhen,
 deshalb sind Drums und Percussion ungenau. Version 1 ohne MIDI liegt auf dem Branch `v1`.
 
+**MIDI-Bereinigung** (Menü „MIDI: …“): Audio-zu-MIDI zerhackt lange Töne oft in viele kurze Anschläge
+(Tremolo, Vibrato, Bogenwechsel, Hall). „Bereinigt“ verbindet direkt aufeinanderfolgende gleiche Töne, außer
+das Audio *und* das Modell zeigen an dieser Stelle einen neuen Anschlag. Echte schnelle Tonwiederholungen bleiben
+so erhalten. „Stark bereinigt“ überbrückt längere Lücken und entfernt zusätzlich leise Oktav-Geisternoten und
+Mini-Noten. Beim Umstellen werden vorhandene MIDI-Dateien neu berechnet; ein Klick auf einen fertigen MIDI-Knopf
+rechnet diesen Stem neu.
+
 Über die farbigen Chips (oder das Menü daneben) wählst du, welche Stems du brauchst.
 Es laufen nur die Modelle, die dafür nötig sind: „Nur Stimme“ braucht z. B. nur FV4 und ist deutlich schneller.
 

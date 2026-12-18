@@ -18,9 +18,10 @@ MidiConverter::~MidiConverter()
     stopThread (5000);
 }
 
-void MidiConverter::convert (const juce::File& wav)
+void MidiConverter::convert (const juce::File& wav, int cleanLevel)
 {
     const juce::ScopedLock sl (lock);
+    levels[wav.getFullPathName()] = cleanLevel;
     auto& e = entries[wav.getFullPathName()];
     if (e.state == State::queued || e.state == State::running)
         return;
@@ -60,6 +61,7 @@ void MidiConverter::run()
     while (! threadShouldExit())
     {
         juce::String next;
+        int level = 1;
         {
             const juce::ScopedLock sl (lock);
             if (! queue.isEmpty())
@@ -67,6 +69,7 @@ void MidiConverter::run()
                 next = queue[0];
                 queue.remove (0);
                 entries[next].state = State::running;
+                level = levels[next];
             }
         }
         if (next.isEmpty())
@@ -76,7 +79,7 @@ void MidiConverter::run()
         }
 
         juce::File wav (next);
-        bool ok = convertOne (wav);
+        bool ok = convertOne (wav, level);
         const juce::ScopedLock sl (lock);
         auto& e = entries[next];
         e.state = ok ? State::done : State::failed;
@@ -84,7 +87,7 @@ void MidiConverter::run()
     }
 }
 
-bool MidiConverter::convertOne (const juce::File& wav)
+bool MidiConverter::convertOne (const juce::File& wav, int cleanLevel)
 {
     auto setError = [this, &wav] (const juce::String& msg)
     {
@@ -103,7 +106,8 @@ bool MidiConverter::convertOne (const juce::File& wav)
 
     auto proc = std::make_unique<juce::ChildProcess>();
     if (! proc->start (juce::StringArray { Backend::midiLauncher().getFullPathName(),
-                                           wav.getFullPathName(), out.getFullPathName() },
+                                           wav.getFullPathName(), out.getFullPathName(),
+                                           "--clean", cleanLevel <= 0 ? "off" : (cleanLevel == 1 ? "normal" : "strong") },
                        juce::ChildProcess::wantStdOut | juce::ChildProcess::wantStdErr))
     {
         setError ("Konnte das MIDI-Backend nicht starten.");

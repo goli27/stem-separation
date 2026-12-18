@@ -50,6 +50,8 @@ Benutzung
    farbiger "MIDI"-Knopf. Diesen Knopf auf eine MIDI-/Instrumentenspur
    ziehen. (Funktioniert am besten mit Stimme, Bass, Piano, Streichern
    und Bläsern; bei Drums ist das Ergebnis ungenau.)
+   Über das Menü "MIDI: bereinigt" werden zerhackte lange Töne wieder
+   zu einem Ton zusammengefügt ("roh" = ohne, "stark" = gründlicher).
 
 Die Dateien liegen danach in Musik > StemSplit > <Songname>.
 

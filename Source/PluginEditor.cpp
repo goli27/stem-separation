@@ -175,6 +175,23 @@ StemSplitEditor::StemSplitEditor (StemSplitProcessor& p)
     qualityBox.onChange = [this] { processor.setOverlap (qualityBox.getSelectedId()); };
     addAndMakeVisible (qualityBox);
 
+    midiCleanBox.addItem ("MIDI: roh", 1);
+    midiCleanBox.addItem ("MIDI: bereinigt", 2);
+    midiCleanBox.addItem ("MIDI: stark bereinigt", 3);
+    midiCleanBox.setSelectedId (processor.getMidiClean() + 1, juce::dontSendNotification);
+    midiCleanBox.setTooltip (u8 ("Bereinigt: lange T\xc3\xb6ne, die in viele kurze Anschl\xc3\xa4ge zerhackt wurden, werden wieder zu einem Ton. "
+                                 "Echte Tonwiederholungen bleiben. Stark: zus\xc3\xa4tzlich Oktav-Geisternoten und Mini-Noten entfernen. "
+                                 "Bereits erzeugte MIDI-Dateien werden neu berechnet."));
+    midiCleanBox.onChange = [this]
+    {
+        processor.setMidiClean (midiCleanBox.getSelectedId() - 1);
+        for (auto& f : processor.getStems())
+            if (processor.midi.getState (f) == MidiConverter::State::done
+                || processor.midi.getState (f) == MidiConverter::State::failed)
+                processor.midi.convert (f, processor.getMidiClean());
+    };
+    addAndMakeVisible (midiCleanBox);
+
     separateButton.getProperties().set ("bold", true);
     separateButton.onClick = [this]
     {
@@ -355,8 +372,10 @@ void StemSplitEditor::resized()
     auto row = juce::Rectangle<int> (20, y + 26 + 16, getWidth() - 40, 28);
     separateButton.setBounds (row.removeFromLeft (150));
     row.removeFromLeft (8);
-    finderButton.setBounds (row.removeFromLeft (130));
+    finderButton.setBounds (row.removeFromLeft (124));
     qualityBox.setBounds (row.removeFromRight (130));
+    row.removeFromRight (8);
+    midiCleanBox.setBounds (row.removeFromRight (164));
 
     statusY = row.getBottom() + 10;
     listY = statusY + 30;

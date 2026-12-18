@@ -145,7 +145,7 @@ void StemView::updateTooltip()
     auto st = processor.midi.getState (file);
     juce::String tip;
     if (st == MidiConverter::State::done)
-        tip = "Zeile: Audio in die DAW ziehen.  MIDI-Knopf: auf eine MIDI-Spur ziehen.";
+        tip = "Zeile: Audio in die DAW ziehen.  MIDI-Knopf: auf eine MIDI-Spur ziehen (Klick rechnet neu).";
     else if (st == MidiConverter::State::failed)
         tip = processor.midi.getError (file) + "  Klick auf \"Erneut\" versucht es noch einmal.";
     else
@@ -217,9 +217,11 @@ void StemView::mouseUp (const juce::MouseEvent& e)
     else if (pressedOnMidi && midiArea().contains (e.getPosition()))
     {
         auto st = processor.midi.getState (file);
-        if (st == MidiConverter::State::none || st == MidiConverter::State::failed)
+        // Click converts; on a finished pill a click (without dragging) converts again,
+        // e.g. after changing the cleanup setting.
+        if (st != MidiConverter::State::queued && st != MidiConverter::State::running)
         {
-            processor.midi.convert (file);
+            processor.midi.convert (file, processor.getMidiClean());
             repaint();
         }
     }

@@ -76,7 +76,7 @@ private:
     juce::OwnedArray<StemView> stemViews;
     juce::OwnedArray<StemChip> chips;
 
-    juce::ComboBox presetBox, qualityBox;
+    juce::ComboBox presetBox, qualityBox, midiCleanBox;
     SegmentedControl modeControl { { "Band", "Orchester" } };
     juce::TextButton separateButton { "Stems trennen" };
     juce::TextButton finderButton { "Im Finder zeigen" };

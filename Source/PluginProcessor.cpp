@@ -118,6 +118,7 @@ void StemSplitProcessor::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("stems", stemMask);
     xml.setAttribute ("orchestraStems", orchestraMask);
     xml.setAttribute ("orchestra", orchestraMode);
+    xml.setAttribute ("midiClean", midiClean);
     for (auto& s : stems)
         xml.createNewChildElement ("Stem")->setAttribute ("path", s.getFullPathName());
     copyXmlToBinary (xml, destData);
@@ -135,6 +136,7 @@ void StemSplitProcessor::setStateInformation (const void* data, int sizeInBytes)
             stemMask = xml->getIntAttribute ("stems", Stems::defaultMask());
             orchestraMask = xml->getIntAttribute ("orchestraStems", Stems::defaultOrchestraMask());
             orchestraMode = xml->getBoolAttribute ("orchestra", false);
+            midiClean = xml->getIntAttribute ("midiClean", 1);
             stems.clear();
             for (auto* e : xml->getChildWithTagNameIterator ("Stem"))
             {
