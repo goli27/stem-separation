@@ -1,10 +1,31 @@
-// Renders the editor into a PNG for visual checks without a host: StemSplitSnapshot out.png
+// Renders the editor into a PNG for visual checks without a host:
+//   StemSplitSnapshot out.png [midi|midi-run [audio-file]]
+//   "midi" opens the "Nur MIDI" mode, "midi-run" also converts the file first (needs the backend).
 #include "../Source/PluginProcessor.h"
 
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
     StemSplitProcessor proc;
+    const juce::String mode (argc > 2 ? argv[2] : "");
+    if (mode.startsWith ("midi"))
+        proc.setMidiOnlyMode (true);
+    if (argc > 3)
+        proc.setInputFile (juce::File (juce::String::fromUTF8 (argv[3])));
+    if (mode == "midi-run")
+    {
+        proc.startWholeTrackMidi();
+        auto f = proc.getInputFile();
+        for (int i = 0; i < 600; ++i)
+        {
+            auto st = proc.midi.getState (f);
+            if (st == MidiConverter::State::done || st == MidiConverter::State::failed)
+                break;
+            juce::Thread::sleep (200);
+        }
+        std::cout << "MIDI: " << proc.midi.midiFileFor (f).getFullPathName()
+                  << " " << proc.midi.getError (f) << std::endl;
+    }
     std::unique_ptr<juce::AudioProcessorEditor> ed (proc.createEditor());
     juce::MessageManager::getInstance()->runDispatchLoopUntil (300);
     auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);

@@ -15,7 +15,7 @@ public:
     const Stems::Type type;
 };
 
-// Two-segment control (macOS NSSegmentedControl look): Band | Orchester.
+// Segmented control (macOS NSSegmentedControl look): Band | Orchester | Nur MIDI.
 class SegmentedControl : public juce::Component, public juce::SettableTooltipClient
 {
 public:
@@ -64,7 +64,11 @@ private:
     void applyPreset (int id);
     bool isRunning() const;
 
-    void setMode (bool orchestra);
+    // 0 = Band, 1 = Orchester, 2 = Nur MIDI (whole track to MIDI, no separation)
+    void setMode (int mode);
+    bool midiOnly() const                     { return processor.isMidiOnlyMode(); }
+    bool wholeTrackBusy() const;
+    juce::String mainButtonText() const;
 
     juce::Rectangle<int> dropZone() const     { return { 20, 56, getWidth() - 40, 64 }; }
     juce::Rectangle<int> listCard() const     { return { 20, listY, getWidth() - 40, getHeight() - listY - 20 }; }
@@ -76,8 +80,8 @@ private:
     juce::OwnedArray<StemView> stemViews;
     juce::OwnedArray<StemChip> chips;
 
-    juce::ComboBox presetBox, qualityBox, midiCleanBox;
-    SegmentedControl modeControl { { "Band", "Orchester" } };
+    juce::ComboBox presetBox, qualityBox, midiCleanBox, densityBox;
+    SegmentedControl modeControl { { "Band", "Orchester", "Nur MIDI" } };
     juce::TextButton separateButton { "Stems trennen" };
     juce::TextButton finderButton { "Im Finder zeigen" };
     juce::TooltipWindow tooltips { this, 600 };
@@ -89,6 +93,7 @@ private:
 
     std::unique_ptr<juce::FileChooser> chooser;
     bool dragHover = false, dropHover = false;
+    bool lastWholeTrackBusy = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (StemSplitEditor)
 };

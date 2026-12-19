@@ -53,6 +53,11 @@ Benutzung
    Über das Menü "MIDI: bereinigt" werden zerhackte lange Töne wieder
    zu einem Ton zusammengefügt ("roh" = ohne, "stark" = gründlicher).
 
+7. Nur MIDI (ohne Trennen): oben rechts "Nur MIDI" wählen, Song ablegen,
+   "Noten: wenige / normal / viele" und "MIDI: bereinigt" einstellen und
+   "In MIDI umwandeln" klicken. Den fertigen "MIDI"-Knopf auf eine
+   Instrumentenspur ziehen. Umstellen der Menüs rechnet die Datei neu.
+
 Die Dateien liegen danach in Musik > StemSplit > <Songname>.
 
 Tipps
