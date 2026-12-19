@@ -157,8 +157,14 @@ StemSplitEditor::StemSplitEditor (StemSplitProcessor& p)
     chips[Stems::piano]->setTooltip ("Band: BS-Roformer SW  /  Orchester: MVSep Mega 53");
     chips[Stems::vocals]->setTooltip ("Band: Mel-Band Roformer FV4  /  Orchester: MVSep Mega 53");
 
-    modeControl.setTooltip (u8 ("Band: Pop/Rock-Modelle. Orchester: experimentelles Modell f\xc3\xbcr Instrumentengruppen, braucht ca. 7 GB RAM."));
-    modeControl.onChange = [this] (int i) { setMode (i == 1); };
+    modeControl.setTooltip (u8 ("Band: Pop/Rock-Modelle. Orchester: experimentelles Modell f\xc3\xbcr Instrumentengruppen, braucht ca. 7 GB RAM. "
+                                "Nur MIDI: den ganzen Track ohne Trennen direkt in MIDI umwandeln."));
+    modeControl.onChange = [this] (int i)
+    {
+        if (! hasError)
+            status.clear();
+        setMode (i);
+    };
     addAndMakeVisible (modeControl);
 
     presetBox.onChange = [this] { applyPreset (presetBox.getSelectedId()); };
@@ -188,14 +194,38 @@ StemSplitEditor::StemSplitEditor (StemSplitProcessor& p)
         for (auto& f : processor.getStems())
             if (processor.midi.getState (f) == MidiConverter::State::done
                 || processor.midi.getState (f) == MidiConverter::State::failed)
-                processor.midi.convert (f, processor.getMidiClean());
+                processor.convertToMidi (f);
     };
     addAndMakeVisible (midiCleanBox);
+
+    densityBox.addItem ("Noten: wenige", 1);
+    densityBox.addItem ("Noten: normal", 2);
+    densityBox.addItem ("Noten: viele", 3);
+    densityBox.setSelectedId (processor.getMidiDensity() + 1, juce::dontSendNotification);
+    densityBox.setTooltip (u8 ("Wie empfindlich die Notenerkennung ist. Wenige: nur deutliche Noten. "
+                               "Viele: auch leise Noten, dafür mehr Fehler. Eine fertige MIDI-Datei wird neu berechnet."));
+    densityBox.onChange = [this]
+    {
+        processor.setMidiDensity (densityBox.getSelectedId() - 1);
+        for (auto& f : processor.getStems())
+            if (processor.isWholeTrack (f)
+                && (processor.midi.getState (f) == MidiConverter::State::done
+                    || processor.midi.getState (f) == MidiConverter::State::failed))
+                processor.convertToMidi (f);
+    };
+    addChildComponent (densityBox);
 
     separateButton.getProperties().set ("bold", true);
     separateButton.onClick = [this]
     {
-        if (isRunning())
+        if (midiOnly() && ! isRunning())
+        {
+            hasError = false;
+            status.clear();
+            processor.startWholeTrackMidi();
+            rebuildStemViews();
+        }
+        else if (isRunning())
             processor.cancelSeparation();
         else
         {
@@ -209,7 +239,10 @@ StemSplitEditor::StemSplitEditor (StemSplitProcessor& p)
     finderButton.onClick = [this]
     {
         auto stems = processor.getStems();
-        if (! stems.isEmpty())
+        if (! stems.isEmpty() && processor.isWholeTrack (stems.getFirst())
+            && processor.midi.midiFileFor (stems.getFirst()).existsAsFile())
+            processor.midi.midiFileFor (stems.getFirst()).revealToUser();
+        else if (! stems.isEmpty())
             stems.getFirst().revealToUser();
         else
         {
@@ -226,7 +259,7 @@ StemSplitEditor::StemSplitEditor (StemSplitProcessor& p)
     }
 
     setSize (640, 330 + 8 * rowHeight + 28);
-    setMode (processor.isOrchestraMode());
+    setMode (processor.isMidiOnlyMode() ? 2 : (processor.isOrchestraMode() ? 1 : 0));
     rebuildStemViews();
     updateControls();
     startTimerHz (30);
@@ -241,6 +274,24 @@ StemSplitEditor::~StemSplitEditor()
 bool StemSplitEditor::isRunning() const
 {
     return processor.getJob().getState() == SeparatorJob::State::running;
+}
+
+bool StemSplitEditor::wholeTrackBusy() const
+{
+    for (auto& f : processor.getStems())
+        if (processor.isWholeTrack (f))
+        {
+            auto st = processor.midi.getState (f);
+            return st == MidiConverter::State::queued || st == MidiConverter::State::running;
+        }
+    return false;
+}
+
+juce::String StemSplitEditor::mainButtonText() const
+{
+    if (isRunning())
+        return "Abbrechen";
+    return midiOnly() ? "In MIDI umwandeln" : "Stems trennen";
 }
 
 //==============================================================================
@@ -309,7 +360,17 @@ void StemSplitEditor::paint (juce::Graphics& g)
     // Section header
     g.setColour (Style::label);
     g.setFont (Style::bodyBold());
-    g.drawText (processor.isOrchestraMode() ? "Instrumentengruppen" : "Stems", 22, 134, 200, 26, juce::Justification::centredLeft);
+    g.drawText (midiOnly() ? u8 ("Ganzer Track \xe2\x86\x92 MIDI")
+                           : (processor.isOrchestraMode() ? "Instrumentengruppen" : "Stems"),
+                22, 134, 200, 26, juce::Justification::centredLeft);
+    if (midiOnly())
+    {
+        g.setColour (Style::secondary);
+        g.setFont (Style::small());
+        g.drawFittedText (u8 ("Kein Trennen: der ganze Track wird direkt in Noten umgewandelt. "
+                              "Am besten f\xc3\xbcr Solo-Instrumente, Klavier oder kleine Besetzungen."),
+                          juce::Rectangle<int> (22, 166, getWidth() - 44, 26), juce::Justification::centredLeft, 2);
+    }
 
     // Progress + status
     auto statusArea = juce::Rectangle<int> (20, statusY, getWidth() - 40, 28);
@@ -350,24 +411,28 @@ void StemSplitEditor::paint (juce::Graphics& g)
         auto r = listCard();
         g.setColour (Style::secondary);
         g.setFont (Style::body());
-        g.drawText ("Noch keine Stems", r.withTrimmedBottom (r.getHeight() / 2).withTrimmedTop (4),
-                    juce::Justification::centredBottom);
+        g.drawText (midiOnly() ? "Noch keine MIDI-Datei" : "Noch keine Stems",
+                    r.withTrimmedBottom (r.getHeight() / 2).withTrimmedTop (4), juce::Justification::centredBottom);
         g.setColour (Style::tertiary);
         g.setFont (Style::small());
-        g.drawText (u8 ("Song oben ablegen, Stems ausw\xc3\xa4hlen und \xe2\x80\x9eStems trennen\xe2\x80\x9c klicken."),
+        g.drawText (midiOnly() ? u8 ("Song oben ablegen und \xe2\x80\x9eIn MIDI umwandeln\xe2\x80\x9c klicken.")
+                               : u8 ("Song oben ablegen, Stems ausw\xc3\xa4hlen und \xe2\x80\x9eStems trennen\xe2\x80\x9c klicken."),
                     r.withTrimmedTop (r.getHeight() / 2 + 6), juce::Justification::centredTop);
     }
 }
 
 void StemSplitEditor::resized()
 {
-    modeControl.setBounds (getWidth() - 20 - 180, 16, 180, 24);
+    modeControl.setBounds (getWidth() - 20 - 270, 16, 270, 24);
     presetBox.setBounds (getWidth() - 20 - 210, 134, 210, 26);
+    densityBox.setBounds (presetBox.getBounds().withLeft (presetBox.getRight() - 170));
 
     // Chips of the current mode: flow left to right, wrap if needed
     int x = 20, y = 166;
     for (auto t : Stems::typesFor (processor.isOrchestraMode()))
     {
+        if (midiOnly())
+            break;
         auto* c = chips[(int) t];
         int w = c->idealWidth();
         if (x + w > getWidth() - 20)
@@ -384,8 +449,11 @@ void StemSplitEditor::resized()
     separateButton.setBounds (row.removeFromLeft (150));
     row.removeFromLeft (8);
     finderButton.setBounds (row.removeFromLeft (124));
-    qualityBox.setBounds (row.removeFromRight (130));
-    row.removeFromRight (8);
+    if (! midiOnly())
+    {
+        qualityBox.setBounds (row.removeFromRight (130));
+        row.removeFromRight (8);
+    }
     midiCleanBox.setBounds (row.removeFromRight (164));
 
     statusY = row.getBottom() + 10;
@@ -400,16 +468,24 @@ void StemSplitEditor::resized()
     repaint();
 }
 
-void StemSplitEditor::setMode (bool orchestra)
+void StemSplitEditor::setMode (int mode)
 {
-    processor.setOrchestraMode (orchestra);
-    modeControl.setSelected (orchestra ? 1 : 0);
+    const bool midi = mode == 2;
+    processor.setMidiOnlyMode (midi);
+    if (! midi)
+        processor.setOrchestraMode (mode == 1);
+    const bool orchestra = processor.isOrchestraMode();
+    modeControl.setSelected (mode);
+
+    presetBox.setVisible (! midi);
+    qualityBox.setVisible (! midi);
+    densityBox.setVisible (midi);
 
     // chips[i] always has type i; show only the current mode's chips
     auto types = Stems::typesFor (orchestra);
     for (auto* c : chips)
     {
-        c->setVisible (types.contains (c->type));
+        c->setVisible (! midi && types.contains (c->type));
         c->setToggleState (Stems::has (processor.getStemMask(), c->type), juce::dontSendNotification);
     }
 
@@ -485,8 +561,9 @@ void StemSplitEditor::filesDropped (const juce::StringArray& files, int, int)
     for (auto& f : files)
     {
         juce::File file (f);
-        // Ignore our own stems being dropped back onto us.
-        if (file.hasFileExtension (audioExtensions) && ! processor.getStems().contains (file))
+        // Ignore our own stems being dropped back onto us (in "Nur MIDI" any audio file is fine,
+        // e.g. a stem from an earlier session).
+        if (file.hasFileExtension (audioExtensions) && (midiOnly() || ! processor.getStems().contains (file)))
         {
             processor.setInputFile (file);
             break;
@@ -524,13 +601,15 @@ void StemSplitEditor::applyPreset (int id)
 void StemSplitEditor::updateControls()
 {
     const bool running = isRunning();
-    const bool canStart = processor.getInputFile().existsAsFile() && processor.getStemMask() != 0;
+    const bool hasInput = processor.getInputFile().existsAsFile();
+    const bool canStart = midiOnly() ? hasInput && ! wholeTrackBusy()
+                                     : hasInput && processor.getStemMask() != 0;
 
-    separateButton.setButtonText (running ? "Abbrechen" : "Stems trennen");
+    separateButton.setButtonText (mainButtonText());
     separateButton.setColour (juce::TextButton::buttonColourId, running ? Style::cardHover : Style::accent);
     separateButton.setEnabled (running || canStart);
 
-    if (! running && processor.getStemMask() == 0)
+    if (! running && ! midiOnly() && processor.getStemMask() == 0)
         separateButton.setTooltip (u8 ("Mindestens einen Stem ausw\xc3\xa4hlen"));
     else
         separateButton.setTooltip ({});
@@ -558,7 +637,36 @@ void StemSplitEditor::timerCallback()
     auto state = job.getState();
     const bool running = state == SeparatorJob::State::running;
 
-    if (state != SeparatorJob::State::idle)
+    if (midiOnly() && ! running)
+    {
+        // Status line for the whole-track conversion
+        juce::String text;
+        bool err = false;
+        for (auto& f : processor.getStems())
+            if (processor.isWholeTrack (f))
+            {
+                auto st = processor.midi.getState (f);
+                if (st == MidiConverter::State::queued || st == MidiConverter::State::running)
+                    text = u8 ("Wandle den ganzen Track in MIDI um \xe2\x80\xa6 ")
+                           + juce::String (juce::roundToInt (processor.midi.getProgress (f) * 100.0)) + " %";
+                else if (st == MidiConverter::State::done)
+                    text = u8 ("Fertig: den MIDI-Knopf auf eine Instrumentenspur ziehen.");
+                else if (st == MidiConverter::State::failed)
+                {
+                    text = processor.midi.getError (f);
+                    if (text == "Keine Noten erkannt.")
+                        text += u8 (" Versuch es mit \xe2\x80\x9eNoten: viele\xe2\x80\x9c.");
+                    err = true;
+                }
+            }
+        if (text.isNotEmpty() && (text != status || err != hasError))
+        {
+            status = text;
+            hasError = err;
+            repaint();
+        }
+    }
+    else if (state != SeparatorJob::State::idle)
     {
         auto text = job.getStatusText();
         bool err = state == SeparatorJob::State::failed;
@@ -580,8 +688,10 @@ void StemSplitEditor::timerCallback()
     if (processor.pollJob())
         rebuildStemViews();
 
-    if (separateButton.getButtonText() != (running ? "Abbrechen" : "Stems trennen"))
+    const bool busy = wholeTrackBusy();
+    if (separateButton.getButtonText() != mainButtonText() || busy != lastWholeTrackBusy)
         updateControls();
+    lastWholeTrackBusy = busy;
 
     for (auto* v : stemViews)
         v->tick();

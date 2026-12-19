@@ -1,6 +1,9 @@
 """StemSplit: audio stem -> MIDI with Spotify Basic Pitch (Apache-2.0), ONNX model, no TensorFlow.
 
-Usage: to_midi.py INPUT.wav OUTPUT.mid [--clean off|normal|strong]
+Usage: to_midi.py INPUT OUTPUT.mid [--clean off|normal|strong] [--onset X --frame Y]
+
+INPUT is a stem WAV or, in the plugin's "Nur MIDI" mode, any audio file (M4A/AAC etc. are
+decoded with the bundled ffmpeg first, librosa cannot read them).
 
 Cleanup (default "normal"): audio-to-MIDI tools often chop one long tone into many short
 re-attacks (tremolo, vibrato, bow changes, reverb dips). We join consecutive notes of the
@@ -12,7 +15,11 @@ Prints "NN%|" progress lines for the plugin.
 """
 import argparse
 import logging
+import os
+import shutil
+import subprocess
 import sys
+import tempfile
 import warnings
 
 logging.disable(logging.WARNING)   # basic_pitch warns about missing TF/CoreML on import
@@ -114,6 +121,31 @@ def clean_notes(notes, model_output, cfg, audio_path):
     return [tuple(n) for n in merged]
 
 
+DIRECT = (".wav", ".aif", ".aiff", ".flac", ".ogg", ".mp3")
+
+
+def decodable_copy(path):
+    """Returns (path librosa can read, temp dir to delete or None)."""
+    if path.lower().endswith(DIRECT):
+        return path, None
+    ff = shutil.which("ffmpeg")
+    if not ff:
+        try:
+            import imageio_ffmpeg
+            ff = imageio_ffmpeg.get_ffmpeg_exe()
+        except Exception:
+            return path, None
+    tmp = tempfile.mkdtemp(prefix="stemsplit-midi-")
+    wav = os.path.join(tmp, "audio.wav")
+    r = subprocess.run([ff, "-v", "error", "-y", "-i", path, "-vn", wav],
+                       stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    if r.returncode != 0 or not os.path.exists(wav):
+        shutil.rmtree(tmp, ignore_errors=True)
+        print("Audiodatei nicht lesbar: " + (r.stderr.strip().splitlines() or ["ffmpeg-Fehler"])[-1], flush=True)
+        sys.exit(1)
+    return wav, tmp
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("input")
@@ -125,13 +157,22 @@ def main():
     args = ap.parse_args()
 
     progress(5)
+    audio, tmp = decodable_copy(args.input)
+    try:
+        convert(args, audio)
+    finally:
+        if tmp:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+def convert(args, audio):
     from basic_pitch import ICASSP_2022_MODEL_PATH
     from basic_pitch.inference import predict
     from basic_pitch.note_creation import note_events_to_midi
     progress(20)
 
     model_output, midi, notes = predict(
-        args.input,
+        audio,
         model_or_model_path=ICASSP_2022_MODEL_PATH,
         onset_threshold=args.onset,
         frame_threshold=args.frame,
@@ -142,7 +183,7 @@ def main():
 
     raw = len(notes)
     if CLEAN[args.clean]:
-        notes = clean_notes(notes, model_output, CLEAN[args.clean], args.input)
+        notes = clean_notes(notes, model_output, CLEAN[args.clean], audio)
         midi = note_events_to_midi(notes)
     progress(95)
     midi.write(args.output)

@@ -30,6 +30,12 @@ so erhalten. „Stark bereinigt“ überbrückt längere Lücken und entfernt zu
 Mini-Noten. Beim Umstellen werden vorhandene MIDI-Dateien neu berechnet; ein Klick auf einen fertigen MIDI-Knopf
 rechnet diesen Stem neu.
 
+**Nur MIDI** (dritter Modus oben rechts): wandelt den ganzen Track ohne Trennen direkt in MIDI um, wie die
+kleine App „Nur MIDI“. Menü „Noten: wenige / normal / viele“ stellt die Empfindlichkeit von Basic Pitch ein
+(onset/frame 0,65/0,4 · 0,5/0,3 · 0,35/0,2), „MIDI: …“ die Bereinigung wie oben. Die `.mid` landet in
+`~/Music/StemSplit/<Song>/<Song> - MIDI.mid`, nie neben der Originaldatei. M4A/AAC werden vorher mit dem
+mitgelieferten ffmpeg dekodiert. Am besten für Solo-Instrumente, Klavier oder kleine Besetzungen.
+
 Über die farbigen Chips (oder das Menü daneben) wählst du, welche Stems du brauchst.
 Es laufen nur die Modelle, die dafür nötig sind: „Nur Stimme“ braucht z. B. nur FV4 und ist deutlich schneller.
 

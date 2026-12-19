@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "Backend.h"
 
 StemSplitProcessor::StemSplitProcessor()
     : AudioProcessor (BusesProperties()
@@ -63,6 +64,27 @@ void StemSplitProcessor::startSeparation()
         job.start (inputFile, overlap, getStemMask(), orchestraMode);
 }
 
+void StemSplitProcessor::startWholeTrackMidi()
+{
+    stopPreview();
+    if (! inputFile.existsAsFile())
+        return;
+
+    const auto base = inputFile.getFileNameWithoutExtension();
+    auto outDir = Backend::outputRoot().getNonexistentChildFile (base, {}, false);
+    outDir.createDirectory();
+
+    wholeTrack = inputFile;
+    midi.setOutput (wholeTrack, outDir.getChildFile (base + " - MIDI.mid"));
+    stems = { wholeTrack };
+    convertToMidi (wholeTrack);
+}
+
+void StemSplitProcessor::convertToMidi (const juce::File& f)
+{
+    midi.convert (f, midiClean, isWholeTrack (f) ? midiDensity : 1);
+}
+
 bool StemSplitProcessor::pollJob()
 {
     auto st = job.getState();
@@ -119,6 +141,13 @@ void StemSplitProcessor::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("orchestraStems", orchestraMask);
     xml.setAttribute ("orchestra", orchestraMode);
     xml.setAttribute ("midiClean", midiClean);
+    xml.setAttribute ("midiDensity", midiDensity);
+    xml.setAttribute ("midiOnly", midiOnlyMode);
+    if (wholeTrack != juce::File())
+    {
+        xml.setAttribute ("wholeTrack", wholeTrack.getFullPathName());
+        xml.setAttribute ("wholeTrackMidi", midi.midiFileFor (wholeTrack).getFullPathName());
+    }
     for (auto& s : stems)
         xml.createNewChildElement ("Stem")->setAttribute ("path", s.getFullPathName());
     copyXmlToBinary (xml, destData);
@@ -137,6 +166,13 @@ void StemSplitProcessor::setStateInformation (const void* data, int sizeInBytes)
             orchestraMask = xml->getIntAttribute ("orchestraStems", Stems::defaultOrchestraMask());
             orchestraMode = xml->getBoolAttribute ("orchestra", false);
             midiClean = xml->getIntAttribute ("midiClean", 1);
+            midiDensity = xml->getIntAttribute ("midiDensity", 1);
+            midiOnlyMode = xml->getBoolAttribute ("midiOnly", false);
+            auto wt = xml->getStringAttribute ("wholeTrack");
+            auto wtMidi = xml->getStringAttribute ("wholeTrackMidi");
+            wholeTrack = wt.isNotEmpty() ? juce::File (wt) : juce::File();
+            if (wholeTrack != juce::File() && wtMidi.isNotEmpty())
+                midi.setOutput (wholeTrack, juce::File (wtMidi));
             stems.clear();
             for (auto* e : xml->getChildWithTagNameIterator ("Stem"))
             {

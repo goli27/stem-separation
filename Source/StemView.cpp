@@ -10,6 +10,12 @@ StemView::StemView (StemSplitProcessor& p, const juce::File& f, juce::AudioThumb
     typeIndex = t;
     label  = t >= 0 ? Stems::displayName ((Stems::Type) t) : file.getFileNameWithoutExtension();
     colour = t >= 0 ? Stems::colour ((Stems::Type) t) : Style::secondary;
+    if (p.isWholeTrack (file))
+    {
+        typeIndex = -1;
+        label  = "Ganzer Track";
+        colour = juce::Colour (0xff64d2ff);
+    }
 
     thumbnail.addChangeListener (this);
     thumbnail.setSource (new juce::FileInputSource (file));
@@ -195,7 +201,7 @@ void StemView::mouseDrag (const juce::MouseEvent& e)
     {
         if (processor.midi.getState (file) != MidiConverter::State::done)
             return;
-        toDrag = MidiConverter::midiFileFor (file);
+        toDrag = processor.midi.midiFileFor (file);
     }
 
     dragStarted = true;
@@ -221,7 +227,7 @@ void StemView::mouseUp (const juce::MouseEvent& e)
         // e.g. after changing the cleanup setting.
         if (st != MidiConverter::State::queued && st != MidiConverter::State::running)
         {
-            processor.midi.convert (file, processor.getMidiClean());
+            processor.convertToMidi (file);
             repaint();
         }
     }

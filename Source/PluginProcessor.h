@@ -46,6 +46,19 @@ public:
     bool isOrchestraMode() const                       { return orchestraMode; }
     void setMidiClean (int level)                      { midiClean = level; }
     int getMidiClean() const                           { return midiClean; }
+    // 0 = few notes, 1 = normal, 2 = many (only for the whole-track mode)
+    void setMidiDensity (int d)                        { midiDensity = d; }
+    int getMidiDensity() const                         { return midiDensity; }
+
+    // ---- "Nur MIDI": whole track to MIDI, no separation ----
+    void setMidiOnlyMode (bool b)                      { midiOnlyMode = b; }
+    bool isMidiOnlyMode() const                        { return midiOnlyMode; }
+    // Converts the input file as it is. The .mid goes to ~/Music/StemSplit/<Song>/<Song> - MIDI.mid,
+    // the track itself is shown as the only row of the list.
+    void startWholeTrackMidi();
+    bool isWholeTrack (const juce::File& f) const      { return f == wholeTrack && f != juce::File(); }
+    // (Re)converts one row with the current settings: stems or the whole track.
+    void convertToMidi (const juce::File& f);
 
     void startSeparation();
     void cancelSeparation()                            { job.cancel(); }
@@ -74,7 +87,10 @@ private:
     int stemMask = Stems::defaultMask();
     int orchestraMask = Stems::defaultOrchestraMask();
     bool orchestraMode = false;
+    bool midiOnlyMode = false;
     int midiClean = 1;
+    int midiDensity = 1;
+    juce::File wholeTrack;
 
     juce::AudioTransportSource transport;
     std::unique_ptr<juce::AudioFormatReaderSource> readerSource;
