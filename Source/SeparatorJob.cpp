@@ -360,8 +360,9 @@ void SeparatorJob::runDeformer (const juce::File& outDir, const juce::String& ba
     auto passDir = outDir.getChildFile (".pass_deformer");
     passDir.createDirectory();
 
-    // DeFormer works on 4 s windows. Quality box 2/4/8/16 -> window overlap 25/50/62.5/75 %.
-    const double overlapFraction = overlap <= 2 ? 0.25 : overlap <= 4 ? 0.5 : overlap <= 8 ? 0.625 : 0.75;
+    // DeFormer works on 4 s windows and is slow on Apple Silicon (~45 s per window with DeFormer-S on an M1),
+    // so keep the overlap low. Quality box Schnell / Ausgewogen + Hoch / Maximal -> 0 / 25 / 50 %.
+    const double overlapFraction = overlap <= 2 ? 0.0 : overlap <= 8 ? 0.25 : 0.5;
     const bool ok = ! ids.isEmpty()
                  && runProcess ({ Backend::deformerLauncher().getFullPathName(), inputFile.getFullPathName(),
                                   "--model_dir", Backend::modelDir().getFullPathName(),

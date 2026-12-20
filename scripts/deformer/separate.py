@@ -26,7 +26,8 @@ import numpy as np
 import soundfile as sf
 import torch
 
-CHECKPOINTS = ["deformer_m.pt", "deformer_paper_adv.pt", "deformer_paper.pt", "deformer_s.pt"]
+# DeFormer-S first: on an M1 with 16 GB it needs ~45 s per 4 s window, M needs ~180 s and swaps.
+CHECKPOINTS = ["deformer_s.pt", "deformer_m.pt", "deformer_paper_adv.pt", "deformer_paper.pt"]
 
 # StemSplit stem id -> (DeFormer slot, file label)
 STEMS = {
@@ -66,7 +67,75 @@ def find_checkpoint(model_dir, explicit=None):
             shutil.move(p, target)
             return target
     sys.exit("DeFormer-Modell fehlt: auf huggingface.co/facebook/DeFormer Bedingungen akzeptieren "
-             "und deformer_m.pt in den Downloads-Ordner laden.")
+             "und deformer_s.pt in den Downloads-Ordner laden.")
+
+
+def _rows(fn, x, chunk):
+    """Apply fn to x [N, ...] in slices of `chunk` rows, writing into one output buffer."""
+    out = torch.empty_like(x)
+    for i in range(0, x.shape[0], chunk):
+        out[i:i + chunk] = fn(x[i:i + chunk])
+    return out
+
+
+def _demix_block(block, x, chunk):
+    """AxialJointBlock.forward for B=1, x [K, Fr, T, C], in row slices to cap peak memory."""
+    K, Fr, T, C = x.shape
+    h = _rows(block.time_attn, x.permute(1, 0, 2, 3).reshape(Fr, K * T, C), chunk)
+    x = h.view(Fr, K, T, C).permute(1, 0, 2, 3)
+    del h
+    h = _rows(block.freq_attn, x.permute(2, 0, 1, 3).reshape(T, K * Fr, C), chunk)
+    del x
+    x = h.view(T, K, Fr, C).permute(1, 2, 0, 3).contiguous()
+    del h
+    flat = x.view(K * Fr, T, C)
+    for i in range(0, flat.shape[0], chunk):
+        flat[i:i + chunk] = block.mlp(flat[i:i + chunk])
+    return x
+
+
+def _fusion(fusion, x, skip, chunk):
+    """JointFusionLayer over frequency-row slices (each row is attended on its own)."""
+    out = torch.empty_like(x)
+    for i in range(0, x.shape[2], chunk):
+        out[:, :, i:i + chunk] = fusion(x[:, :, i:i + chunk], skip[:, :, i:i + chunk])
+    return out
+
+
+def separate_window(model, mix, sel, chunk=16, half=False):
+    """Same result as model(mix)[:, sel] for B=1, but with much less memory and work:
+    the De-Mix bottleneck runs in row slices, and only the requested stems are decoded
+    (the decoder treats every stem separately, so the others are simply skipped)."""
+    import torch.nn.functional as F
+    from deformer.model.blocks import PerSlotReadout
+    cfg = model.cfg
+    L = mix.shape[-1]
+    spec = model._stft(F.pad(mix, (0, cfg.stft_padding())))
+    latent, levels = model._encode(spec)
+    bn = model.bottleneck
+    _, C, Fr, T = latent.shape
+    # Optional float16 on the Apple GPU for the heavy middle part (STFT/iSTFT stay float32).
+    amp = torch.autocast(mix.device.type, dtype=torch.float16, enabled=half and mix.device.type != "cpu")
+    with amp:
+        h = _bottleneck(bn, latent, Fr, T, chunk)
+    del latent
+    outs = []
+    for k in sel:
+        with amp:
+            x = (bn.contract(h[k]) * bn.affine_scale[k] + bn.affine_shift[k]).permute(2, 0, 1).unsqueeze(0)
+            for fusion, up, (skip, sizes, sizes_in) in zip(model.fusions, model.upsamplers, reversed(levels)):
+                x = _fusion(fusion, x, skip, 8 * chunk)
+                x = up.slots[k](x, sizes, sizes_in) if isinstance(up, PerSlotReadout) else up(x, sizes, sizes_in)
+        outs.append(model._istft(x.float(), 1)[0, 0, :, :L])
+    return torch.stack(outs)                                              # [k, C, L]
+
+
+def _bottleneck(bn, latent, Fr, T, chunk):
+    h = bn.expand(latent[0].permute(1, 2, 0)).view(Fr, T, bn.n_slots, bn.width)
+    h = h.permute(2, 0, 1, 3) + bn.embed                                 # [K, Fr, T, width]
+    for block in bn.blocks:
+        h = _demix_block(block, h, chunk)
+    return h
 
 
 def pick_device():
@@ -103,6 +172,8 @@ def main():
     ap.add_argument("--overlap", type=float, default=0.5, help="window overlap fraction in [0, 1)")
     ap.add_argument("--ckpt", default=None)
     ap.add_argument("--device", default=None)
+    ap.add_argument("--half", action="store_true", help="float16 on the GPU (faster, less memory)")
+    ap.add_argument("--max_windows", type=int, default=0, help="stop after N windows (speed test)")
     args = ap.parse_args()
 
     wanted = [s for s in args.stems.split(",") if s in STEMS]
@@ -139,22 +210,31 @@ def main():
     weight = torch.hann_window(seg, periodic=True).clamp_min(1e-2)
     acc = torch.zeros(len(idx), wav.shape[0], total)
     norm = torch.zeros(total)
-    sel = torch.tensor(idx)
 
     print("  0%|", flush=True)
     with torch.inference_mode():
         for i, s in enumerate(starts):
             chunk = wav[:, s:s + seg].unsqueeze(0)
             try:
-                out = model(chunk.to(device))
+                t0 = time.time()
+                out = separate_window(model, chunk.to(device), idx, half=args.half)
             except Exception as e:  # MPS op missing or out of memory: continue on CPU
                 if device.type == "cpu":
                     raise
                 log(f"{device} failed ({e}); falling back to CPU")
                 device = torch.device("cpu")
                 model.to(device)
-                out = model(chunk)
-            out = out[0, sel].float().cpu()                                  # [k, C, seg]
+                if hasattr(torch, "mps"):
+                    torch.mps.empty_cache()
+                out = separate_window(model, chunk, idx)
+            out = out.float().cpu()                                          # [k, C, seg]
+            if device.type == "mps":
+                torch.mps.empty_cache()
+            if i == 0:
+                log(f"first window: {time.time() - t0:.1f} s on {device}, {len(starts)} windows in total")
+            if args.max_windows and i + 1 >= args.max_windows:
+                log("stopping early (--max_windows)")
+                return
             acc[..., s:s + seg] += out * weight
             norm[s:s + seg] += weight
             print(f"{int(100 * (i + 1) / len(starts)):3d}%|", flush=True)
