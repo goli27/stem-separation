@@ -15,7 +15,7 @@ public:
     const Stems::Type type;
 };
 
-// Segmented control (macOS NSSegmentedControl look): Band | Orchester | DeFormer | Nur MIDI.
+// Segmented control (macOS NSSegmentedControl look): Band | Orchester | Nur MIDI.
 class SegmentedControl : public juce::Component, public juce::SettableTooltipClient
 {
 public:
@@ -64,8 +64,7 @@ private:
     void applyPreset (int id);
     bool isRunning() const;
 
-    // 0 = Band, 1 = Orchester, 2 = DeFormer (the Stems::Engine values), 3 = Nur MIDI (whole track to MIDI, no separation)
-    static constexpr int midiModeIndex = 3;
+    // 0 = Band, 1 = Orchester, 2 = Nur MIDI (whole track to MIDI, no separation)
     void setMode (int mode);
     bool midiOnly() const                     { return processor.isMidiOnlyMode(); }
     bool wholeTrackBusy() const;
@@ -79,12 +78,10 @@ private:
     StemSplitProcessor& processor;
     juce::AudioThumbnailCache thumbCache { 16 };
     juce::OwnedArray<StemView> stemViews;
-    juce::Component stemList;                 // holds the stem rows inside stemViewport
-    juce::Viewport stemViewport;
     juce::OwnedArray<StemChip> chips;
 
     juce::ComboBox presetBox, qualityBox, midiCleanBox, densityBox;
-    SegmentedControl modeControl { { "Band", "Orchester", "DeFormer", "Nur MIDI" } };
+    SegmentedControl modeControl { { "Band", "Orchester", "Nur MIDI" } };
     juce::TextButton separateButton { "Stems trennen" };
     juce::TextButton finderButton { "Im Finder zeigen" };
     juce::TooltipWindow tooltips { this, 600 };

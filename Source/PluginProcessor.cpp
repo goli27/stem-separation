@@ -61,7 +61,7 @@ void StemSplitProcessor::startSeparation()
 {
     stopPreview();
     if (inputFile.existsAsFile() && getStemMask() != 0)
-        job.start (inputFile, overlap, getStemMask(), engine);
+        job.start (inputFile, overlap, getStemMask(), orchestraMode);
 }
 
 void StemSplitProcessor::startWholeTrackMidi()
@@ -137,11 +137,9 @@ void StemSplitProcessor::getStateInformation (juce::MemoryBlock& destData)
     juce::XmlElement xml ("StemSplit");
     xml.setAttribute ("input", inputFile.getFullPathName());
     xml.setAttribute ("overlap", overlap);
-    xml.setAttribute ("stems", masks[Stems::band]);
-    xml.setAttribute ("orchestraStems", masks[Stems::orchestra]);
-    xml.setAttribute ("deformerStems", masks[Stems::deformer]);
-    xml.setAttribute ("orchestra", engine == Stems::orchestra);   // read by StemSplit 2.1 and older
-    xml.setAttribute ("engine", (int) engine);
+    xml.setAttribute ("stems", stemMask);
+    xml.setAttribute ("orchestraStems", orchestraMask);
+    xml.setAttribute ("orchestra", orchestraMode);
     xml.setAttribute ("midiClean", midiClean);
     xml.setAttribute ("midiDensity", midiDensity);
     xml.setAttribute ("midiOnly", midiOnlyMode);
@@ -164,11 +162,9 @@ void StemSplitProcessor::setStateInformation (const void* data, int sizeInBytes)
             auto in = xml->getStringAttribute ("input");
             inputFile = in.isNotEmpty() ? juce::File (in) : juce::File();
             overlap = xml->getIntAttribute ("overlap", 8);
-            masks[Stems::band] = xml->getIntAttribute ("stems", Stems::defaultMaskFor (Stems::band));
-            masks[Stems::orchestra] = xml->getIntAttribute ("orchestraStems", Stems::defaultMaskFor (Stems::orchestra));
-            masks[Stems::deformer] = xml->getIntAttribute ("deformerStems", Stems::defaultMaskFor (Stems::deformer));
-            const int legacy = xml->getBoolAttribute ("orchestra", false) ? Stems::orchestra : Stems::band;
-            engine = (Stems::Engine) juce::jlimit (0, Stems::numEngines - 1, xml->getIntAttribute ("engine", legacy));
+            stemMask = xml->getIntAttribute ("stems", Stems::defaultMask());
+            orchestraMask = xml->getIntAttribute ("orchestraStems", Stems::defaultOrchestraMask());
+            orchestraMode = xml->getBoolAttribute ("orchestra", false);
             midiClean = xml->getIntAttribute ("midiClean", 1);
             midiDensity = xml->getIntAttribute ("midiDensity", 1);
             midiOnlyMode = xml->getBoolAttribute ("midiOnly", false);

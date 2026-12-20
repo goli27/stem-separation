@@ -23,7 +23,6 @@ jobs:
           cp scripts/install-backend-mac.sh "$P/Backend/"
           cp -R scripts/orchestra "$P/Backend/orchestra"
           cp -R scripts/midi "$P/Backend/midi"
-          cp -R scripts/deformer "$P/Backend/deformer"
           find "$P/Backend/orchestra" -name __pycache__ -prune -exec rm -rf {} +
           cp "package/StemSplit installieren.command" package/LIESMICH.txt "$P/"
           chmod +x "$P/StemSplit installieren.command" "$P/Backend/install-backend-mac.sh"

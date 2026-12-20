@@ -10,10 +10,10 @@ SeparatorJob::~SeparatorJob()
     stopThread (5000);
 }
 
-void SeparatorJob::start (const juce::File& input, int overlapToUse, int mask, Stems::Engine engineToUse)
+void SeparatorJob::start (const juce::File& input, int overlapToUse, int mask, bool orchestra)
 {
     stemMask = mask;
-    engine = engineToUse;
+    orchestraMode = orchestra;
     cancel();
     stopThread (5000);
 
@@ -165,14 +165,10 @@ bool SeparatorJob::runProcess (const juce::StringArray& args)
 
 void SeparatorJob::run()
 {
-    const auto launcherFile = engine == Stems::orchestra ? Backend::orchestraLauncher()
-                            : engine == Stems::deformer  ? Backend::deformerLauncher()
-                                                         : Backend::launcher();
-    if (! launcherFile.existsAsFile())
+    if (! (orchestraMode ? Backend::orchestraLauncher() : Backend::launcher()).existsAsFile())
     {
         setStatus (juce::String ("Backend fehlt. Bitte scripts/install-backend-mac.sh im Terminal starten.")
-                   + (engine == Stems::orchestra ? " (Orchester-Modus braucht die neue Version des Scripts.)"
-                    : engine == Stems::deformer  ? " (DeFormer braucht die neue Version des Scripts.)" : ""));
+                   + (orchestraMode ? " (Orchester-Modus braucht die neue Version des Scripts.)" : ""));
         state = State::failed;
         return;
     }
@@ -196,14 +192,9 @@ void SeparatorJob::run()
         state = State::failed;
     };
 
-    if (engine == Stems::orchestra)
+    if (orchestraMode)
     {
         runOrchestra (outDir, baseName, failWithLog);
-        return;
-    }
-    if (engine == Stems::deformer)
-    {
-        runDeformer (outDir, baseName, failWithLog);
         return;
     }
 
@@ -306,9 +297,7 @@ juce::Array<juce::File> SeparatorJob::collectAndRename (const juce::File& dir, c
         juce::String stem = name.fromLastOccurrenceOf ("_(", false, false).upToFirstOccurrenceOf (")", false, false);
         if (stem.isEmpty())
             stem = name;
-        auto t = Stems::typeFromFile (juce::File ("/" + stem));
-        stem = t >= 0 ? Stems::fileName ((Stems::Type) t)
-                      : stem.substring (0, 1).toUpperCase() + stem.substring (1).toLowerCase();
+        stem = stem.substring (0, 1).toUpperCase() + stem.substring (1).toLowerCase();
 
         auto target = dir.getChildFile (baseName + " - " + stem + ".wav");
         out.add (f.moveFileTo (target) ? target : f);
@@ -344,38 +333,6 @@ void SeparatorJob::runOrchestra (const juce::File& outDir, const juce::String& b
                                   "--stems", ids.joinIntoString (","),
                                   "--overlap", juce::String (juce::jmin (overlap, 4)) });
 
-    finishSinglePass (passDir, outDir, baseName, ok, failWithLog);
-}
-
-void SeparatorJob::runDeformer (const juce::File& outDir, const juce::String& baseName, std::function<void()> failWithLog)
-{
-    juce::StringArray ids;
-    for (int i = 0; i < Stems::numTypes; ++i)
-        if (Stems::has (stemMask, (Stems::Type) i) && Stems::deformerId ((Stems::Type) i).isNotEmpty())
-            ids.add (Stems::deformerId ((Stems::Type) i));
-
-    numPasses = 1;
-    passIndex = 0;
-    passLabel = "DeFormer";
-    auto passDir = outDir.getChildFile (".pass_deformer");
-    passDir.createDirectory();
-
-    // DeFormer works on 4 s windows and is slow on Apple Silicon (~45 s per window with DeFormer-S on an M1),
-    // so keep the overlap low. Quality box Schnell / Ausgewogen + Hoch / Maximal -> 0 / 25 / 50 %.
-    const double overlapFraction = overlap <= 2 ? 0.0 : overlap <= 8 ? 0.25 : 0.5;
-    const bool ok = ! ids.isEmpty()
-                 && runProcess ({ Backend::deformerLauncher().getFullPathName(), inputFile.getFullPathName(),
-                                  "--model_dir", Backend::modelDir().getFullPathName(),
-                                  "--output_dir", passDir.getFullPathName(),
-                                  "--stems", ids.joinIntoString (","),
-                                  "--overlap", juce::String (overlapFraction) });
-
-    finishSinglePass (passDir, outDir, baseName, ok, failWithLog);
-}
-
-void SeparatorJob::finishSinglePass (const juce::File& passDir, const juce::File& outDir, const juce::String& baseName,
-                                     bool ok, std::function<void()> failWithLog)
-{
     if (cancelRequested)
     {
         outDir.deleteRecursively();

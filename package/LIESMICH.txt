@@ -9,9 +9,6 @@ Wellenformen an. Jede Spur ziehst du einfach per Drag & Drop in die DAW.
   Band-Modus:      Stimme, Begleitung, Drums, Bass, Gitarre, Piano, Rest
   Orchester-Modus: Streicher, Holzbläser, Blechbläser, Percussion, Pauken,
                    Harfe, Piano, Stimme (experimentell)
-  DeFormer-Modus:  12 Stems in einem Durchgang, u. a. Streicher, Bläser,
-                   Akustik- und E-Gitarre, Keys, Mallets (Meta, experimentell,
-                   nur nicht-kommerzielle Nutzung erlaubt)
 
 Alles läuft lokal auf deinem Mac, nichts wird hochgeladen.
 
@@ -41,21 +38,11 @@ Alternative zu Schritt 2–3: Doppelklick auf den Installer, die Warnung
 schließen, dann Systemeinstellungen > Datenschutz & Sicherheit > ganz unten
 "Trotzdem öffnen" klicken.
 
-DeFormer einrichten (einmalig, optional)
-----------------------------------------
-Das DeFormer-Modell darf nur nach Zustimmung zu Metas Bedingungen geladen
-werden und kommt deshalb nicht automatisch mit:
-1. https://huggingface.co/facebook/DeFormer öffnen, anmelden (kostenlos)
-   und die Bedingungen akzeptieren.
-2. Unter "Files" die Datei deformer_s.pt (184 MB) herunterladen und im
-   Downloads-Ordner lassen.
-StemSplit holt sich die Datei beim ersten DeFormer-Lauf von dort.
-
 Benutzung
 ---------
 1. StemSplit als Effekt auf eine beliebige Spur legen und öffnen.
 2. Song (WAV, AIFF, MP3, FLAC, M4A) auf das obere Feld ziehen oder klicken.
-3. Oben rechts Band, Orchester oder DeFormer wählen, dann die gewünschten Stems
+3. Oben rechts Band oder Orchester wählen, dann die gewünschten Stems
    (farbige Knöpfe oder das Menü daneben).
 4. "Stems trennen" klicken. Die Dauer hängt von Songlänge und Qualität ab.
 5. ▶ zum Vorhören, Zeile anfassen und auf eine Spur in der DAW ziehen.
