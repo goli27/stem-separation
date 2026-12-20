@@ -15,7 +15,6 @@ juce::File supportDir()
 
 juce::File launcher()          { return supportDir().getChildFile ("stemsplit-backend.sh"); }
 juce::File orchestraLauncher() { return supportDir().getChildFile ("stemsplit-orchestra.sh"); }
-juce::File deformerLauncher()  { return supportDir().getChildFile ("stemsplit-deformer.sh"); }
 juce::File midiLauncher()      { return supportDir().getChildFile ("stemsplit-midi.sh"); }
 
 juce::File modelDir()   { return supportDir().getChildFile ("models"); }

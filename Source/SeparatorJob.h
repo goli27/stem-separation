@@ -1,6 +1,5 @@
 #pragma once
 #include <juce_core/juce_core.h>
-#include "Stems.h"
 #include <atomic>
 #include <functional>
 
@@ -14,7 +13,7 @@ public:
     SeparatorJob();
     ~SeparatorJob() override;
 
-    void start (const juce::File& input, int overlap, int stemMask, Stems::Engine engine);
+    void start (const juce::File& input, int overlap, int stemMask, bool orchestraMode);
     void cancel();
 
     State getState() const           { return state.load(); }
@@ -30,16 +29,12 @@ private:
     bool runPass (const juce::String& model, const juce::File& outDir, const juce::StringArray& extraArgs);
     bool runProcess (const juce::StringArray& args);
     void runOrchestra (const juce::File& outDir, const juce::String& baseName, std::function<void()> failWithLog);
-    void runDeformer (const juce::File& outDir, const juce::String& baseName, std::function<void()> failWithLog);
-    // Moves the stems a one-pass model wrote into the song folder and finishes the job.
-    void finishSinglePass (const juce::File& passDir, const juce::File& outDir, const juce::String& baseName,
-                           bool ok, std::function<void()> failWithLog);
     juce::Array<juce::File> collectAndRename (const juce::File& outDir, const juce::String& baseName);
 
     juce::File inputFile;
     int overlap = 8;
     int stemMask = 0;
-    Stems::Engine engine = Stems::band;
+    bool orchestraMode = false;
     int passIndex = 0, numPasses = 2;
     juce::String passLabel;
 
