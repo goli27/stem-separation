@@ -16,6 +16,9 @@ namespace Backend
     // Launcher for the orchestra mode (MVSep Mega 53 via scripts/orchestra/separate.py).
     juce::File orchestraLauncher();
 
+    // Launcher for the DeFormer mode (Meta DeFormer via scripts/deformer/separate.py).
+    juce::File deformerLauncher();
+
     // Launcher for audio -> MIDI (Spotify Basic Pitch via scripts/midi/to_midi.py).
     juce::File midiLauncher();
 

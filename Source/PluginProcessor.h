@@ -39,11 +39,12 @@ public:
     juce::File getInputFile() const                    { return inputFile; }
     void setOverlap (int o)                            { overlap = o; }
     int getOverlap() const                             { return overlap; }
-    // The stem selection is kept separately for band and orchestra mode.
-    void setStemMask (int m)                           { (orchestraMode ? orchestraMask : stemMask) = m; }
-    int getStemMask() const                            { return orchestraMode ? orchestraMask : stemMask; }
-    void setOrchestraMode (bool b)                     { orchestraMode = b; }
-    bool isOrchestraMode() const                       { return orchestraMode; }
+    // The stem selection is kept separately for each model (band, orchestra, DeFormer).
+    void setStemMask (int m)                           { masks[engine] = m; }
+    int getStemMask() const                            { return masks[engine]; }
+    void setEngine (Stems::Engine e)                   { engine = e; }
+    Stems::Engine getEngine() const                    { return engine; }
+    bool isOrchestraMode() const                       { return engine == Stems::orchestra; }
     void setMidiClean (int level)                      { midiClean = level; }
     int getMidiClean() const                           { return midiClean; }
     // 0 = few notes, 1 = normal, 2 = many (only for the whole-track mode)
@@ -84,9 +85,10 @@ private:
     juce::File inputFile;
     juce::Array<juce::File> stems;
     int overlap = 8;
-    int stemMask = Stems::defaultMask();
-    int orchestraMask = Stems::defaultOrchestraMask();
-    bool orchestraMode = false;
+    Stems::Engine engine = Stems::band;
+    int masks[Stems::numEngines] = { Stems::defaultMaskFor (Stems::band),
+                                     Stems::defaultMaskFor (Stems::orchestra),
+                                     Stems::defaultMaskFor (Stems::deformer) };
     bool midiOnlyMode = false;
     int midiClean = 1;
     int midiDensity = 1;
