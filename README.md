@@ -18,6 +18,22 @@ Oben rechts wählst du den Modus:
 |---|---|
 | Streicher, Holzbläser, Blechbläser, Percussion, Pauken, Harfe, Piano, Stimme | **MVSep Mega 53** von ZFTurbo (`mvsep_mega_model_bs_roformer_53_stems_v1.ckpt`) |
 
+**DeFormer** (experimentell, nur nicht-kommerziell)
+
+| Stem | Modell |
+|---|---|
+| Stimme, Drums, Bass, Piano, Akustikgitarre, E-Gitarre, Keys, Streicher, Bläser, Mallets, Sitar, SFX | **Meta FAIR DeFormer** (`deformer_m.pt`, 12 Stems in einem Durchgang) |
+
+Gewichte und Code von DeFormer stehen unter **CC-BY-NC 4.0** (keine kommerzielle Nutzung). Die Gewichte sind
+auf Hugging Face freigabepflichtig und werden deshalb nicht automatisch geladen: auf
+[huggingface.co/facebook/DeFormer](https://huggingface.co/facebook/DeFormer) anmelden, Bedingungen akzeptieren,
+unter *Files* `deformer_m.pt` (610 MB) herunterladen und im Downloads-Ordner lassen. Beim ersten DeFormer-Lauf
+verschiebt StemSplit die Datei nach `~/Library/Application Support/StemSplit/models`. Liegt stattdessen
+`deformer_paper_adv.pt`, `deformer_paper.pt` oder `deformer_s.pt` dort, wird dieses genommen.
+Das Script `scripts/deformer/separate.py` nutzt nur das Modell aus dem DeFormer-Paket (installiert mit `--no-deps`),
+läuft auf Apple Silicon über MPS und fällt bei Problemen auf die CPU zurück. Qualität Schnell / Ausgewogen / Hoch /
+Maximal = Fenster-Overlap 25 / 50 / 62,5 / 75 %.
+
 **Neu in 2.0: Stems zu MIDI.** Jeder fertige Stem hat einen Knopf „→ MIDI“. Er wandelt den Stem mit
 [Spotify Basic Pitch](https://github.com/spotify/basic-pitch) (Apache-2.0) in Noten um. Danach zieht man den
 MIDI-Knopf direkt auf eine MIDI-/Instrumentenspur. Die `.mid` liegt neben der WAV. Basic Pitch erkennt Tonhöhen,
@@ -92,7 +108,7 @@ Das ZIP kann man direkt an andere Mac-Nutzer schicken; die Anleitung steht in `L
 
 1. StemSplit als Effekt auf eine Spur legen.
 2. Audiodatei ins Plugin ziehen (oder auf das Feld klicken).
-3. Modus (Band / Orchester) und Stems wählen, dann **Stems trennen** klicken.
+3. Modus (Band / Orchester / DeFormer) und Stems wählen, dann **Stems trennen** klicken.
 4. Fertige Stems: ▶ zum Vorhören (läuft über den Plugin-Ausgang), Zeile anfassen und in die DAW ziehen.
    **Ordner** öffnet den Stem-Ordner im Finder.
 

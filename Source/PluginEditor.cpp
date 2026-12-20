@@ -11,10 +11,17 @@ namespace
     // Presets per mode: { name, mask }
     struct PresetDef { const char* name; int mask; };
 
-    std::vector<PresetDef> presetsFor (bool orchestra)
+    std::vector<PresetDef> presetsFor (Stems::Engine engine)
     {
         using namespace Stems;
-        if (orchestra)
+        if (engine == deformer)
+            return { { "Alle 12 Stems", allOf (deformer) },
+                     { "Orchester-Instrumente", bit (strings) | bit (winds) | bit (piano) | bit (mallets) },
+                     { "Band-Instrumente", bit (vocals) | bit (drums) | bit (bass)
+                                                                    | bit (acGuitar) | bit (eGuitar) | bit (keys) },
+                     { "Nur Streicher", bit (strings) },
+                     { "Nur Stimme", bit (vocals) } };
+        if (engine == orchestra)
             return { { "Streicher, Bl\xc3\xa4ser, Percussion", defaultOrchestraMask() },
                      { "Alle Gruppen", bit (strings) | bit (woodwind) | bit (brass) | bit (percussion)
                                        | bit (timpani) | bit (harp) | bit (piano) | bit (vocals) },
@@ -147,17 +154,9 @@ StemSplitEditor::StemSplitEditor (StemSplitProcessor& p)
         };
         addAndMakeVisible (chip);
     }
-    for (auto* c : chips)
-    {
-        auto t = c->type;
-        c->setTooltip (Stems::fromVocalModel (t) ? "Band: Mel-Band Roformer FV4" :
-                       Stems::orchestraId (t).isNotEmpty() && t != Stems::piano ? "MVSep Mega 53 (experimentell)" :
-                       "Band: BS-Roformer SW");
-    }
-    chips[Stems::piano]->setTooltip ("Band: BS-Roformer SW  /  Orchester: MVSep Mega 53");
-    chips[Stems::vocals]->setTooltip ("Band: Mel-Band Roformer FV4  /  Orchester: MVSep Mega 53");
 
     modeControl.setTooltip (u8 ("Band: Pop/Rock-Modelle. Orchester: experimentelles Modell f\xc3\xbcr Instrumentengruppen, braucht ca. 7 GB RAM. "
+                                "DeFormer: neues Modell von Meta, 12 Stems in einem Durchgang (experimentell, nur nicht-kommerziell). "
                                 "Nur MIDI: den ganzen Track ohne Trennen direkt in MIDI umwandeln."));
     modeControl.onChange = [this] (int i)
     {
@@ -258,8 +257,14 @@ StemSplitEditor::StemSplitEditor (StemSplitProcessor& p)
         hasError = true;
     }
 
+    stemViewport.setViewedComponent (&stemList, false);
+    stemViewport.setScrollBarsShown (true, false);
+    stemViewport.setScrollBarThickness (8);
+    stemViewport.getVerticalScrollBar().setColour (juce::ScrollBar::thumbColourId, Style::tertiary);
+    addAndMakeVisible (stemViewport);
+
     setSize (640, 330 + 8 * rowHeight + 28);
-    setMode (processor.isMidiOnlyMode() ? 2 : (processor.isOrchestraMode() ? 1 : 0));
+    setMode (processor.isMidiOnlyMode() ? midiModeIndex : (int) processor.getEngine());
     rebuildStemViews();
     updateControls();
     startTimerHz (30);
@@ -361,7 +366,8 @@ void StemSplitEditor::paint (juce::Graphics& g)
     g.setColour (Style::label);
     g.setFont (Style::bodyBold());
     g.drawText (midiOnly() ? u8 ("Ganzer Track \xe2\x86\x92 MIDI")
-                           : (processor.isOrchestraMode() ? "Instrumentengruppen" : "Stems"),
+                           : (processor.isOrchestraMode() ? juce::String ("Instrumentengruppen")
+                              : processor.getEngine() == Stems::deformer ? juce::String ("Stems (DeFormer)") : juce::String ("Stems")),
                 22, 134, 200, 26, juce::Justification::centredLeft);
     if (midiOnly())
     {
@@ -423,13 +429,13 @@ void StemSplitEditor::paint (juce::Graphics& g)
 
 void StemSplitEditor::resized()
 {
-    modeControl.setBounds (getWidth() - 20 - 270, 16, 270, 24);
+    modeControl.setBounds (getWidth() - 20 - 360, 16, 360, 24);
     presetBox.setBounds (getWidth() - 20 - 210, 134, 210, 26);
     densityBox.setBounds (presetBox.getBounds().withLeft (presetBox.getRight() - 170));
 
     // Chips of the current mode: flow left to right, wrap if needed
     int x = 20, y = 166;
-    for (auto t : Stems::typesFor (processor.isOrchestraMode()))
+    for (auto t : Stems::typesFor (processor.getEngine()))
     {
         if (midiOnly())
             break;
@@ -459,10 +465,15 @@ void StemSplitEditor::resized()
     statusY = row.getBottom() + 10;
     listY = statusY + 30;
 
+    // More stems than fit (DeFormer makes up to 12): the list scrolls.
     auto list = listCard().reduced (0, 4);
+    stemViewport.setBounds (list);
+    const int contentHeight = stemViews.size() * rowHeight;
+    const bool scrolls = contentHeight > list.getHeight();
+    stemList.setSize (list.getWidth() - (scrolls ? stemViewport.getScrollBarThickness() : 0), contentHeight);
     for (int i = 0; i < stemViews.size(); ++i)
     {
-        stemViews[i]->setBounds (list.removeFromTop (rowHeight));
+        stemViews[i]->setBounds (0, i * rowHeight, stemList.getWidth(), rowHeight);
         stemViews[i]->drawSeparator = i < stemViews.size() - 1;
     }
     repaint();
@@ -470,11 +481,11 @@ void StemSplitEditor::resized()
 
 void StemSplitEditor::setMode (int mode)
 {
-    const bool midi = mode == 2;
+    const bool midi = mode == midiModeIndex;
     processor.setMidiOnlyMode (midi);
     if (! midi)
-        processor.setOrchestraMode (mode == 1);
-    const bool orchestra = processor.isOrchestraMode();
+        processor.setEngine ((Stems::Engine) juce::jlimit (0, Stems::numEngines - 1, mode));
+    const auto engine = processor.getEngine();
     modeControl.setSelected (mode);
 
     presetBox.setVisible (! midi);
@@ -482,16 +493,19 @@ void StemSplitEditor::setMode (int mode)
     densityBox.setVisible (midi);
 
     // chips[i] always has type i; show only the current mode's chips
-    auto types = Stems::typesFor (orchestra);
+    auto types = Stems::typesFor (engine);
     for (auto* c : chips)
     {
         c->setVisible (! midi && types.contains (c->type));
         c->setToggleState (Stems::has (processor.getStemMask(), c->type), juce::dontSendNotification);
+        c->setTooltip (engine == Stems::deformer  ? "Meta DeFormer (experimentell, nicht-kommerzielle Lizenz)"
+                     : engine == Stems::orchestra ? "MVSep Mega 53 (experimentell)"
+                     : Stems::fromVocalModel (c->type) ? "Band: Mel-Band Roformer FV4" : "Band: BS-Roformer SW");
     }
 
     presetBox.clear (juce::dontSendNotification);
     int id = 1;
-    for (auto& p : presetsFor (orchestra))
+    for (auto& p : presetsFor (engine))
         presetBox.addItem (u8 (p.name), id++);
     presetBox.addSeparator();
     presetBox.addItem ("Eigene Auswahl", presetCustom);
@@ -577,7 +591,7 @@ void StemSplitEditor::filesDropped (const juce::StringArray& files, int, int)
 void StemSplitEditor::syncPresetBox()
 {
     int id = presetCustom, i = 1;
-    for (auto& p : presetsFor (processor.isOrchestraMode()))
+    for (auto& p : presetsFor (processor.getEngine()))
     {
         if (p.mask == processor.getStemMask())
             id = i;
@@ -588,7 +602,7 @@ void StemSplitEditor::syncPresetBox()
 
 void StemSplitEditor::applyPreset (int id)
 {
-    auto presets = presetsFor (processor.isOrchestraMode());
+    auto presets = presetsFor (processor.getEngine());
     if (id < 1 || id > (int) presets.size())
         return;
     auto mask = presets[(size_t) id - 1].mask;
@@ -626,7 +640,7 @@ void StemSplitEditor::rebuildStemViews()
 {
     stemViews.clear();
     for (auto& f : processor.getStems())
-        addAndMakeVisible (stemViews.add (new StemView (processor, f, thumbCache)));
+        stemList.addAndMakeVisible (stemViews.add (new StemView (processor, f, thumbCache)));
     resized();
     repaint();
 }
