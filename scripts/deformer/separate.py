@@ -93,6 +93,14 @@ def _demix_block(block, x, chunk):
     return x
 
 
+def _fusion(fusion, x, skip, chunk):
+    """JointFusionLayer over frequency-row slices (each row is attended on its own)."""
+    out = torch.empty_like(x)
+    for i in range(0, x.shape[2], chunk):
+        out[:, :, i:i + chunk] = fusion(x[:, :, i:i + chunk], skip[:, :, i:i + chunk])
+    return out
+
+
 def separate_window(model, mix, sel, chunk=16, half=False):
     """Same result as model(mix)[:, sel] for B=1, but with much less memory and work:
     the De-Mix bottleneck runs in row slices, and only the requested stems are decoded
@@ -115,7 +123,7 @@ def separate_window(model, mix, sel, chunk=16, half=False):
         with amp:
             x = (bn.contract(h[k]) * bn.affine_scale[k] + bn.affine_shift[k]).permute(2, 0, 1).unsqueeze(0)
             for fusion, up, (skip, sizes, sizes_in) in zip(model.fusions, model.upsamplers, reversed(levels)):
-                x = fusion(x, skip)
+                x = _fusion(fusion, x, skip, 8 * chunk)
                 x = up.slots[k](x, sizes, sizes_in) if isinstance(up, PerSlotReadout) else up(x, sizes, sizes_in)
         outs.append(model._istft(x.float(), 1)[0, 0, :, :L])
     return torch.stack(outs)                                              # [k, C, L]
@@ -219,6 +227,8 @@ def main():
                     torch.mps.empty_cache()
                 out = separate_window(model, chunk, idx)
             out = out.float().cpu()                                          # [k, C, seg]
+            if device.type == "mps":
+                torch.mps.empty_cache()
             if i == 0:
                 log(f"first window: {time.time() - t0:.1f} s on {device}, {len(starts)} windows in total")
             if args.max_windows and i + 1 >= args.max_windows:
