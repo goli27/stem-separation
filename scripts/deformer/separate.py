@@ -26,7 +26,8 @@ import numpy as np
 import soundfile as sf
 import torch
 
-CHECKPOINTS = ["deformer_m.pt", "deformer_paper_adv.pt", "deformer_paper.pt", "deformer_s.pt"]
+# DeFormer-S first: on an M1 with 16 GB it needs ~45 s per 4 s window, M needs ~180 s and swaps.
+CHECKPOINTS = ["deformer_s.pt", "deformer_m.pt", "deformer_paper_adv.pt", "deformer_paper.pt"]
 
 # StemSplit stem id -> (DeFormer slot, file label)
 STEMS = {
@@ -66,7 +67,7 @@ def find_checkpoint(model_dir, explicit=None):
             shutil.move(p, target)
             return target
     sys.exit("DeFormer-Modell fehlt: auf huggingface.co/facebook/DeFormer Bedingungen akzeptieren "
-             "und deformer_m.pt in den Downloads-Ordner laden.")
+             "und deformer_s.pt in den Downloads-Ordner laden.")
 
 
 def _rows(fn, x, chunk):

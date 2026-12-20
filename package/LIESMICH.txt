@@ -47,7 +47,7 @@ Das DeFormer-Modell darf nur nach Zustimmung zu Metas Bedingungen geladen
 werden und kommt deshalb nicht automatisch mit:
 1. https://huggingface.co/facebook/DeFormer öffnen, anmelden (kostenlos)
    und die Bedingungen akzeptieren.
-2. Unter "Files" die Datei deformer_m.pt (610 MB) herunterladen und im
+2. Unter "Files" die Datei deformer_s.pt (184 MB) herunterladen und im
    Downloads-Ordner lassen.
 StemSplit holt sich die Datei beim ersten DeFormer-Lauf von dort.
 

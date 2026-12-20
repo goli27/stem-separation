@@ -3,7 +3,7 @@
 # Creates a private Python 3.12 (via uv) with audio-separator, a bundled ffmpeg,
 # the orchestra-mode script, the DeFormer mode, and pre-downloads all models (~2.9 GB).
 # DeFormer weights (Meta, CC-BY-NC, gated on Hugging Face) are not downloaded automatically:
-# accept the terms on huggingface.co/facebook/DeFormer and put deformer_m.pt into ~/Downloads.
+# accept the terms on huggingface.co/facebook/DeFormer and put deformer_s.pt (small model; M is too slow on Apple Silicon) into ~/Downloads.
 # Run once (and again after updates):  bash scripts/install-backend-mac.sh
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -113,7 +113,7 @@ done
 # DeFormer weights: gated on Hugging Face, so take them from ~/Downloads if they are there.
 # (The plugin also looks in ~/Downloads on the first DeFormer run.)
 DEFORMER_FOUND=""
-for f in deformer_m.pt deformer_paper_adv.pt deformer_paper.pt deformer_s.pt; do
+for f in deformer_s.pt deformer_m.pt deformer_paper_adv.pt deformer_paper.pt; do
   if [[ -s "$DIR/models/$f" ]]; then DEFORMER_FOUND="$f"; break; fi
   if [[ -s "$HOME/Downloads/$f" ]]; then
     mv "$HOME/Downloads/$f" "$DIR/models/$f"
@@ -125,7 +125,7 @@ echo ""
 if [[ -z "$DEFORMER_FOUND" ]]; then
   echo "Hinweis DeFormer: Das Modell muss einmal von Hand geladen werden."
   echo "  1. https://huggingface.co/facebook/DeFormer oeffnen, anmelden, Bedingungen akzeptieren"
-  echo "  2. Unter 'Files' deformer_m.pt herunterladen (610 MB) und im Downloads-Ordner lassen"
+  echo "  2. Unter 'Files' deformer_s.pt herunterladen (184 MB) und im Downloads-Ordner lassen"
   echo "  StemSplit holt sich die Datei beim ersten DeFormer-Lauf von dort."
   echo ""
 fi

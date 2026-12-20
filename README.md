@@ -29,10 +29,11 @@ auf Hugging Face freigabepflichtig und werden deshalb nicht automatisch geladen:
 [huggingface.co/facebook/DeFormer](https://huggingface.co/facebook/DeFormer) anmelden, Bedingungen akzeptieren,
 unter *Files* `deformer_m.pt` (610 MB) herunterladen und im Downloads-Ordner lassen. Beim ersten DeFormer-Lauf
 verschiebt StemSplit die Datei nach `~/Library/Application Support/StemSplit/models`. Liegt stattdessen
-`deformer_paper_adv.pt`, `deformer_paper.pt` oder `deformer_s.pt` dort, wird dieses genommen.
+`deformer_s.pt` dort, wird das kleine Modell bevorzugt: Auf einem M1 mit 16 GB braucht DeFormer-S etwa 45 s pro
+4-Sekunden-Fenster (ein 4-Minuten-Song also rund 45 bis 60 Minuten), DeFormer-M etwa 180 s und mehr als 16 GB RAM.
 Das Script `scripts/deformer/separate.py` nutzt nur das Modell aus dem DeFormer-Paket (installiert mit `--no-deps`),
 läuft auf Apple Silicon über MPS und fällt bei Problemen auf die CPU zurück. Qualität Schnell / Ausgewogen / Hoch /
-Maximal = Fenster-Overlap 25 / 50 / 62,5 / 75 %.
+Maximal = Fenster-Overlap 0 / 25 / 25 / 50 %.
 
 **Neu in 2.0: Stems zu MIDI.** Jeder fertige Stem hat einen Knopf „→ MIDI“. Er wandelt den Stem mit
 [Spotify Basic Pitch](https://github.com/spotify/basic-pitch) (Apache-2.0) in Noten um. Danach zieht man den
